@@ -29,6 +29,24 @@ TEST(RhymeStress, FallsBackForUnknownOrAmbiguousWords) {
     EXPECT_DOUBLE_EQ(compare_rhyme_words(ambiguous, known), old_score);
 }
 
+TEST(RhymeStress, DistinguishesHardAndSoftFinalT) {
+    RhymeWord hard_t = prepare_rhyme_word("говорят");
+    RhymeWord soft_t = prepare_rhyme_word("перевязать");
+    RhymeWord second_soft_t = prepare_rhyme_word("стихать");
+    RhymeWord unknown_stress = prepare_rhyme_word("псевдоперевязат");
+
+    ASSERT_FALSE(hard_t.stressed_tail.empty());
+    ASSERT_FALSE(soft_t.stressed_tail.empty());
+    ASSERT_TRUE(unknown_stress.stressed_tail.empty());
+    EXPECT_DOUBLE_EQ(compare_rhyme_words(hard_t, soft_t), 0.0);
+    EXPECT_DOUBLE_EQ(compare_rhyme_words(soft_t, hard_t), 0.0);
+    EXPECT_DOUBLE_EQ(compare_rhyme_words(soft_t, second_soft_t), 1.0);
+
+    double suffix_score = similarity(soft_t.phonetic, unknown_stress.phonetic);
+    EXPECT_DOUBLE_EQ(suffix_score, 1.0);
+    EXPECT_DOUBLE_EQ(compare_rhyme_words(soft_t, unknown_stress), 0.0);
+}
+
 TEST(RhymeStress, ChecksStressedTailInBothSearchPaths) {
     RhymeWord first = prepare_rhyme_word("возражала");
     RhymeWord second = prepare_rhyme_word("провожала");

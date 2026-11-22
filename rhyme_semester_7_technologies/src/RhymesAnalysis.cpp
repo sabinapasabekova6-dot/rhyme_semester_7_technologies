@@ -4,8 +4,11 @@
 #include <unordered_map>
 
 
-// Длина в байтах последнего UTF-8 символа в s, либо 0 если s пуста.
-// Continuation-байты имеют вид 10xxxxxx (0x80..0xBF).
+// Функция определяет длину последнего символа UTF-8
+// Параметры:
+//     s - входная строка
+// Возвращаемые значения:
+//     длина последнего символа в байтах или 0 для пустой строки
 size_t last_char_bytes(string_view s) {
 	if (s.empty()) return 0;
 	size_t i = s.size() - 1;
@@ -14,7 +17,11 @@ size_t last_char_bytes(string_view s) {
 	return s.size() - i;
 }
 
-// Количество UTF-8 символов (start-байты - всё, что НЕ 10xxxxxx).
+// Функция считает символы UTF-8 по начальным байтам
+// Параметры:
+//     s - входная строка
+// Возвращаемые значения:
+//     количество символов
 size_t count_chars(string_view s) {
 	size_t n = 0;
 	for (unsigned char c : s)
@@ -22,7 +29,12 @@ size_t count_chars(string_view s) {
 	return n;
 }
 
-// Вспомогательная функция для проверки, является ли символ гласным
+// Функция проверяет, является ли символ русской гласной
+// Параметры:
+//     ch - проверяемый символ в UTF-8
+// Возвращаемые значения:
+//     true - символ является гласной
+//     false - символ отсутствует в списке гласных
 bool is_vowel(string_view ch) {
     static const string_view vowels[] = {
         "а","е","ё","и","о","у","ы","э","ю","я"
@@ -33,7 +45,12 @@ bool is_vowel(string_view ch) {
     return false;
 }
 
-// Вспомогательная функция для проверки, является ли символ согласным
+// Функция проверяет, является ли символ русской согласной
+// Параметры:
+//     ch - проверяемый символ в UTF-8
+// Возвращаемые значения:
+//     true - символ является согласной
+//     false - символ отсутствует в списке согласных
 bool is_consonant(string_view ch) {
     static const string_view consonants[] = {
         "б","в","г","д","ж","з","й","к","л","м",
@@ -45,6 +62,11 @@ bool is_consonant(string_view ch) {
     return false;
 }
 
+// Функция переводит русские и английские буквы в нижний регистр
+// Параметры:
+//     word - входное слово в UTF-8
+// Возвращаемые значения:
+//     копия слова в нижнем регистре
 string lower_word(string_view word) {
     string result(word);
     size_t i = 0;
@@ -72,7 +94,11 @@ string lower_word(string_view word) {
     return result;
 }
 
-// Длина символа с начала UTF-8 строки.
+// Функция определяет длину первого символа UTF-8
+// Параметры:
+//     text - непустая входная строка
+// Возвращаемые значения:
+//     длина первого символа в байтах
 size_t first_char_bytes(string_view text) {
     size_t size = 1;
     while (size < text.size() && (static_cast<unsigned char>(text[size]) & 0xC0) == 0x80) {
@@ -81,6 +107,11 @@ size_t first_char_bytes(string_view text) {
     return size;
 }
 
+// Функция оглушает и озвончает согласные по соседним звукам
+// Параметры:
+//     sounds - последовательность звуков, изменяемая на месте
+// Возвращаемые значения:
+//     нет
 void assimilate_voicing(vector<string_view>& sounds) {
     const string_view voiced[] = {"б", "в", "г", "д", "ж", "з"};
     const string_view unvoiced[] = {"п", "ф", "к", "т", "ш", "с"};
@@ -107,7 +138,11 @@ void assimilate_voicing(vector<string_view>& sounds) {
     }
 }
 
-// Упрощённая запись для сравнения рифм. Безударные гласные не редуцируем.
+// Функция преобразует слово в упрощённую фонетическую запись
+// Параметры:
+//     word - входное слово в UTF-8
+// Возвращаемые значения:
+//     фонетическая запись без учёта ударений и редукции гласных
 string to_phonetic(string_view word) {
     string lword = lower_word(word);
     string_view remaining = lword;
@@ -148,8 +183,12 @@ string to_phonetic(string_view word) {
 }
 
 
-// Длина общего суффикса (с конца) в символах.
-// Сравнение посимвольное, счёт - в символах, не в байтах.
+// Функция считает совпадающие символы с конца двух строк
+// Параметры:
+//     a - первая строка в UTF-8
+//     b - вторая строка в UTF-8
+// Возвращаемые значения:
+//     длина общего суффикса в символах
 size_t common_suffix_len(string_view a, string_view b) {
     size_t count = 0;
     while (!a.empty() && !b.empty()) {
@@ -164,15 +203,24 @@ size_t common_suffix_len(string_view a, string_view b) {
     return count;
 }
 
+// Функция проверяет окончание строки
+// Параметры:
+//     text - проверяемая строка
+//     tail - искомое окончание
+// Возвращаемые значения:
+//     true - строка заканчивается указанным окончанием
+//     false - окончание отличается или длиннее строки
 bool phonetic_ends_with(string_view text, string_view tail) {
     if (text.size() < tail.size()) return false;
     return text.substr(text.size() - tail.size()) == tail;
 }
 
-// Коэффициент схожести 0...1.
-// Значение = доля более короткой строки, покрытая общим суффиксом.
-//   common == min_len  ->  1.0 (одна строка - суффикс другой)
-//   common == 0        ->  0.0
+// Функция оценивает совпадение фонетических записей по общему суффиксу
+// Параметры:
+//     phonetic_a - фонетическая запись первого слова
+//     phonetic_b - фонетическая запись второго слова
+// Возвращаемые значения:
+//     оценка от 0 до 1 с учётом длины суффикса и поправок на слабые совпадения
 double similarity(string_view phonetic_a, string_view phonetic_b) {
     if (phonetic_a.empty() || phonetic_b.empty()) {
         return 0.0;
@@ -220,8 +268,14 @@ double similarity(string_view phonetic_a, string_view phonetic_b) {
 }
 
 
-// Проверяет, есть ли уже такая пара в результате (для дедупликации).
-// Ключ нормализуется: меньший номер и меньшее слово идут первыми.
+// Функция ищет пару по словам и номерам предложений в готовом результате
+// Параметры:
+//     result - список ранее добавленных пар
+//     kn1, kn2 - номера предложений от меньшего к большему
+//     kw1, kw2 - слова пары в порядке сравнения строк
+// Возвращаемые значения:
+//     true - пара уже есть в списке
+//     false - совпадение отсутствует
 bool is_duplicate(const vector<VerbStruct>& result,
 					uint64_t kn1, uint64_t kn2,
 					const string& kw1, const string& kw2){
@@ -247,6 +301,11 @@ bool is_duplicate(const vector<VerbStruct>& result,
 	return false;
 }
 
+// Функция извлекает номер предложения из начала строки
+// Параметры:
+//     body - строка, которая при успешном разборе обрезается до текста предложения
+// Возвращаемые значения:
+//     номер предложения или 0 при отсутствии номера
 uint64_t extract_sentence_num(string_view& body) {
 	size_t i = 0;
 	while (i < body.size()) {
@@ -296,7 +355,11 @@ uint64_t extract_sentence_num(string_view& body) {
 	return val;
 }
 
-// Ключ словаря допускает написание "е" вместо "ё".
+// Функция заменяет ё на е в ключе словаря ударений
+// Параметры:
+//     word - словоформа в нижнем регистре
+// Возвращаемые значения:
+//     ключ, общий для написаний с е и ё
 string stress_key(string word) {
     size_t pos = word.find("ё");
     while (pos != string::npos) {
@@ -306,6 +369,12 @@ string stress_key(string word) {
     return word;
 }
 
+// Функция строит фонетический хвост от ударной гласной
+// Параметры:
+//     word - исходная словоформа в UTF-8
+//     offset - смещение начала ударной гласной в байтах
+// Возвращаемые значения:
+//     фонетическая запись от ударной гласной до конца слова
 string stressed_tail(string_view word, size_t offset) {
     string_view tail = word.substr(offset);
     string phonetic = to_phonetic(tail);
@@ -315,6 +384,12 @@ string stressed_tail(string_view word, size_t offset) {
     return phonetic;
 }
 
+// Функция загружает словарь ударений и готовит хвосты словоформ
+// Параметры:
+//     нет
+// Возвращаемые значения:
+//     таблица словоформ и ударных хвостов из lib/stress.txt
+//     пустая таблица при отсутствии читаемых записей
 unordered_map<string, string> load_verb_stress() {
     unordered_map<string, string> tails;
     ifstream input("lib/stress.txt");
@@ -345,10 +420,17 @@ unordered_map<string, string> load_verb_stress() {
     return tails;
 }
 
+// Функция подготавливает словоформу для сравнения рифм
+// Параметры:
+//     word - входная словоформа в UTF-8
+// Возвращаемые значения:
+//     полная фонетическая запись, ударный хвост при известном ударении
+//     и признак мягкого т в конце слова
 RhymeWord prepare_rhyme_word(string_view word) {
     RhymeWord result;
     string lower = lower_word(word);
     result.phonetic = to_phonetic(lower);
+    result.soft_final_t = phonetic_ends_with(lower, "ть") || phonetic_ends_with(lower, "дь");
 
     size_t vowels = 0;
     size_t last_vowel = 0;
@@ -382,7 +464,19 @@ RhymeWord prepare_rhyme_word(string_view word) {
     return result;
 }
 
+// Функция сравнивает подготовленные словоформы с учётом ударения и мягкости
+// Параметры:
+//     w1 - первая подготовленная словоформа
+//     w2 - вторая подготовленная словоформа
+// Возвращаемые значения:
+//     0 - мягкость конечного т различается или ударные хвосты отличаются
+//     1 - известные ударные хвосты совпадают при одинаковой мягкости
+//     оценка по общему суффиксу, если хотя бы одно ударение неизвестно
 double compare_rhyme_words(const RhymeWord& w1, const RhymeWord& w2) {
+    if (w1.soft_final_t != w2.soft_final_t &&
+        phonetic_ends_with(w1.phonetic, "т") && phonetic_ends_with(w2.phonetic, "т")) {
+        return 0.0;
+    }
     if (!w1.stressed_tail.empty() && !w2.stressed_tail.empty()) {
         if (w1.stressed_tail == w2.stressed_tail) return 1.0;
         return 0.0;
@@ -390,12 +484,26 @@ double compare_rhyme_words(const RhymeWord& w1, const RhymeWord& w2) {
     return similarity(w1.phonetic, w2.phonetic);
 }
 
+// Функция подготавливает два глагола и оценивает их рифму
+// Параметры:
+//     w1 - данные первого глагола
+//     w2 - данные второго глагола
+// Возвращаемые значения:
+//     коэффициент рифмы от 0 до 1
 double rhyme_similarity(const VerbInfo& w1, const VerbInfo& w2) {
     RhymeWord p1 = prepare_rhyme_word(w1.verb);
     RhymeWord p2 = prepare_rhyme_word(w2.verb);
     return compare_rhyme_words(p1, p2);
 }
 
+// Функция проверяет, проходит ли пара глаголов порог рифмы
+// Параметры:
+//     w1 - данные первого глагола
+//     w2 - данные второго глагола
+//     min_similarity - минимальная оценка рифмы
+// Возвращаемые значения:
+//     true - оценка равна порогу или выше
+//     false - оценка ниже порога
 bool is_rhyme(const VerbInfo& w1, const VerbInfo& w2,
 				double min_similarity)
 {
@@ -408,7 +516,12 @@ bool is_rhyme(const VerbInfo& w1, const VerbInfo& w2,
 
 
 
-// Длина общего начала двух строк в символах (UTF-8: кириллица - 2 байта).
+// Функция считает совпадающие символы с начала двух строк
+// Параметры:
+//     a - первая строка в UTF-8
+//     b - вторая строка в UTF-8
+// Возвращаемые значения:
+//     длина общего начала в символах
 size_t common_prefix_len(string_view a, string_view b) {
     size_t count = 0;
     size_t i = 0;
@@ -434,7 +547,14 @@ size_t common_prefix_len(string_view a, string_view b) {
     return count;
 }
 
-// Одинаковые и однокоренные слова рифмой не считаем.
+// Функция оценивает, являются ли два слова одинаковыми или однокоренными
+// Параметры:
+//     word1, word2 - сравниваемые слова
+//     stem1, stem2 - предполагаемые основы слов, могут быть пустыми
+// Возвращаемые значения:
+//     true - слова или непустые основы совпадают либо общее начало
+//     занимает не меньше половины более короткого слова
+//     false - слова считаются разнокоренными по этим признакам
 bool is_same_root(const string& word1, const string& stem1,
                   const string& word2, const string& stem2) {
     // одно и то же слово
@@ -459,8 +579,12 @@ bool is_same_root(const string& word1, const string& stem1,
     return false;
 }
 
-// Собирает все глаголы из всех предложений.
-// Одна запись на КАЖДОЕ вхождение слова в текст.
+// Функция собирает глаголы из всех предложений
+// Параметры:
+//     sentences - строки пронумерованных предложений
+//     min_verb_score - минимальный вес для распознавания глагола
+// Возвращаемые значения:
+//     список с одной записью на каждое найденное вхождение глагола
 vector<VerbInfo> collect_verbs(const vector<string>& sentences,
                                uint8_t min_verb_score) {
     vector<VerbInfo> all_verbs;
@@ -482,7 +606,13 @@ vector<VerbInfo> collect_verbs(const vector<string>& sentences,
     return all_verbs;
 }
 
-// Ищет пары рифмующихся глаголов в списке предложений.
+// Функция ищет рифмы между вхождениями глаголов в предложениях
+// Параметры:
+//     sentences - строки пронумерованных предложений
+//     min_verb_score - минимальный вес для распознавания глагола
+//     min_similarity - минимальная оценка рифмы
+// Возвращаемые значения:
+//     список пар с номерами предложений без повторов пары слов и номеров
 vector<VerbStruct> find_rhymes(
     const vector<string>& sentences,
     uint8_t min_verb_score,
