@@ -211,7 +211,9 @@ size_t common_suffix_len(string_view a, string_view b) {
 //     true - строка заканчивается указанным окончанием
 //     false - окончание отличается или длиннее строки
 bool phonetic_ends_with(string_view text, string_view tail) {
+	// если длина слова меньше подстроки, то выход
     if (text.size() < tail.size()) return false;
+	// если подстрока == переданному окончанию 
     return text.substr(text.size() - tail.size()) == tail;
 }
 
@@ -428,8 +430,9 @@ unordered_map<string, string> load_verb_stress() {
 //     и признак мягкого т в конце слова
 RhymeWord prepare_rhyme_word(string_view word) {
     RhymeWord result;
-    string lower = lower_word(word);
-    result.phonetic = to_phonetic(lower);
+    string lower = lower_word(word); // приводим слова к нижнему регистру
+    result.phonetic = to_phonetic(lower); // перевод слова в фонетическую форму
+	// проверка на мягкие знаки в окончаниях -ть и -дь
     result.soft_final_t = phonetic_ends_with(lower, "ть") || phonetic_ends_with(lower, "дь");
 
     size_t vowels = 0;
@@ -555,29 +558,29 @@ size_t common_prefix_len(string_view a, string_view b) {
 //     true - слова или непустые основы совпадают либо общее начало
 //     занимает не меньше половины более короткого слова
 //     false - слова считаются разнокоренными по этим признакам
-bool is_same_root(const string& word1, const string& stem1,
-                  const string& word2, const string& stem2) {
-    // одно и то же слово
-    if (word1 == word2) {
-        return true;
-    }
-    // у обоих найдена одинаковая основа (арестовали - арестовать)
-    if (!stem1.empty() && stem1 == stem2) {
-        return true;
-    }
-    // общее начало занимает половину более короткого слова или больше
-    size_t len1 = count_chars(word1);
-    size_t len2 = count_chars(word2);
-    size_t shorter = len1;
-    if (len2 < shorter) {
-        shorter = len2;
-    }
-    size_t prefix = common_prefix_len(word1, word2);
-    if (prefix * 2 >= shorter) {
-        return true;
-    }
-    return false;
-}
+// bool is_same_root(const string& word1, const string& stem1,
+//                   const string& word2, const string& stem2) {
+//     // одно и то же слово
+//     if (word1 == word2) {
+//         return true;
+//     }
+//     // у обоих найдена одинаковая основа (арестовали - арестовать)
+//     if (!stem1.empty() && stem1 == stem2) {
+//         return true;
+//     }
+//     // общее начало занимает половину более короткого слова или больше
+//     size_t len1 = count_chars(word1);
+//     size_t len2 = count_chars(word2);
+//     size_t shorter = len1;
+//     if (len2 < shorter) {
+//         shorter = len2;
+//     }
+//     size_t prefix = common_prefix_len(word1, word2);
+//     if (prefix * 2 >= shorter) {
+//         return true;
+//     }
+//     return false;
+// }
 
 // Функция собирает глаголы из всех предложений
 // Параметры:

@@ -69,7 +69,7 @@ struct VerbStruct {
 uint64_t extract_sentence_num(string_view& body);
 
 struct RhymeWord {
-    string phonetic;
+    string phonetic; // фонетическая форма слова
     string stressed_tail; // пустой, если ударение неизвестно
     bool soft_final_t = false; // конечное т произносится мягко
 };
