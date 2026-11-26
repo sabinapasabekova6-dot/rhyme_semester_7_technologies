@@ -114,9 +114,6 @@ void shakerSort(vector<RhymeStats>& stats);
 // возвращает вектор структур с готовой статистикой по парам рифм
 vector<RhymeStats> buildRhymeStats(const vector<VerbInfo>& verbs, double minSimilarity);
 
-// ОТЛАДКА: записывает в файл все найденные слова с их весом, основой и окончанием
-void writeVerbsDebug(const vector<VerbInfo>& verbs, const string& filename);
-
 // ФУНКЦИЯ ЗАПИСИ В ФАЙЛ
 // принимает вектор по константной ссылке и имя файла по константной ссылке
 void writeToFile(const vector<RhymeStats>& stats, const string& filename);

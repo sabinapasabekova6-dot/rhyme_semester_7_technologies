@@ -1,7 +1,6 @@
 #include <string>
 #include <filesystem>
 #include <iostream>
-#include <ctime>
 #include <windows.h>
 #include "Total_Header.h"
 #include "MorphRules.h"
@@ -19,9 +18,7 @@ static bool outputExists(const string& path) {
 static void analyzeFile(const string& path) {
     const string numberedPath = buildNumberedSentencesFileName(path);
     const string outputPath = std::filesystem::path(path).replace_extension().string() + "_result_file.txt";
-    const string debugPath = path + "_verbs_debug.txt";
-
-    if (outputExists(numberedPath) || outputExists(outputPath) || outputExists(debugPath)) {
+    if (outputExists(numberedPath) || outputExists(outputPath)) {
         cout << "Выходные файлы для этого текста уже существуют и будут перезаписаны при записи.\n";
     }
 
@@ -34,19 +31,8 @@ static void analyzeFile(const string& path) {
         cout << "Не удалось прочитать предложения для анализа.\n";
         // НЕ выходим — ниже создадим пустой файл статистики
     } else {
-        cout << "\nПредложений для анализа: " << sentences.size() << "\n";
-
-        clock_t startTime = clock(); // для замера времени
-
-        // 1) все глаголы текста, по одной записи на каждое вхождение
         vector<VerbInfo> verbs = collect_verbs(sentences, MIN_VERB_SCORE);
-        cout << "Найдено глаголов в тексте (с повторами): " << verbs.size() << "\n";
 
-        // отладочный файл: какие слова приняты за глаголы и с каким весом
-        // (если он не нужен - закомментируйте следующую строку)
-        writeVerbsDebug(verbs, debugPath);
-
-        // 2) статистика по парам рифм
         if (!verbs.empty()) {
             stats = buildRhymeStats(verbs, MIN_SIMILARITY);
         } else {
@@ -54,9 +40,6 @@ static void analyzeFile(const string& path) {
                     "(только заголовок).\n";
         }
         cout << "Найдено пар рифм: " << stats.size() << "\n";
-
-        double seconds = (double)(clock() - startTime) / CLOCKS_PER_SEC;
-        cout << "Время анализа, секунд: " << seconds << "\n";
     }
 
     // ВСЕГДА пишем файл — даже если статистика пустая

@@ -1,6 +1,6 @@
 # ---------- Компилятор и флаги ----------
 CXX := g++
-CXXFLAGS := -std=c++20 -Wall -Wextra -Werror -Wpedantic -g -Isrc
+CXXFLAGS := -std=c++20 -Wall -Wextra -Werror -Wpedantic -Isrc
 LDLIBS := -lgtest -lgtest_main -pthread
 
 # ---------- Общие объектные файлы ----------

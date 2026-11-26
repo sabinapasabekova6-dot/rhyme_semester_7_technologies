@@ -193,10 +193,7 @@ void writeRow(FILE* out, const string& c1, const string& c2, const string& c3,
 vector<RhymeStats> buildRhymeStats(const vector<VerbInfo>& verbs, double minSimilarity) {
     vector<RhymeStats> result; // итоговый вектор (пока пустой)
 
-    if (verbs.empty()) {
-        cout << "Глаголов нет, нечего обрабатывать!" << endl;
-        return result;
-    }
+    if (verbs.empty()) return result;
 
     // ШАГ 1. Таблица уникальных слов. Каждое вхождение слова учитывается
     // ровно один раз, поэтому счетчики и номера предложений получаются точными.
@@ -213,8 +210,6 @@ vector<RhymeStats> buildRhymeStats(const vector<VerbInfo>& verbs, double minSimi
 
     // слова по алфавиту: тогда пары ниже получатся сразу в алфавитном порядке
     sort(words.begin(), words.end(), wordLess);
-
-    cout << "Уникальных глаголов: " << words.size() << endl;
 
     // ШАГ 2. Фонетическая запись считается один раз для каждого уникального слова
     vector<RhymeWord> phonetic(words.size());
@@ -255,64 +250,6 @@ vector<RhymeStats> buildRhymeStats(const vector<VerbInfo>& verbs, double minSimi
 
     return result;
 }
-
-// ========================== ОТЛАДКА ===================================
-// строка таблицы для файла отладки
-struct DebugRow {
-    VerbInfo info; // слово, основа, окончание, вес
-    int count;     // сколько раз слово встретилось в тексте
-};
-// сначала слова с меньшим весом (самые сомнительные), при равном весе - по алфавиту
-bool debugRowLess(const DebugRow& a, const DebugRow& b) {
-    if (a.info.score != b.info.score) {
-        return a.info.score < b.info.score;
-    }
-    return a.info.verb < b.info.verb;
-}
-// записывает в файл все найденные слова: вес, основа, окончание, сколько раз встретилось
-void writeVerbsDebug(const vector<VerbInfo>& verbs, const string& filename) {
-    vector<DebugRow> rows;
-    map<string, int> indexOfWord;
-
-    for (int i = 0; i < (int)verbs.size(); i++) {
-        if (indexOfWord.count(verbs[i].verb) == 0) {
-            DebugRow row;
-            row.info = verbs[i];
-            row.count = 0;
-            rows.push_back(row);
-            indexOfWord[verbs[i].verb] = (int)rows.size() - 1;
-        }
-        rows[indexOfWord[verbs[i].verb]].count++;
-    }
-
-    sort(rows.begin(), rows.end(), debugRowLess);
-
-    FILE* out = fopen(filename.c_str(), "w");
-    if (!out) {
-        cout << "Ошибка: не удалось открыть файл: " << filename << endl;
-        return;
-    }
-    fputs("\xEF\xBB\xBF", out);
-
-    fprintf(out, "%s | %s | %s | %s | %s\n",
-        padRight("Слово", 25).c_str(), padRight("Вес", 5).c_str(),
-        padRight("Основа", 20).c_str(), padRight("Окончание", 12).c_str(),
-        "Раз в тексте");
-
-    for (int i = 0; i < (int)rows.size(); i++) {
-        fprintf(out, "%s | %s | %s | %s | %d\n",
-            padRight(rows[i].info.verb, 25).c_str(),
-            padRight(to_string((int)rows[i].info.score), 5).c_str(),
-            padRight(rows[i].info.stem, 20).c_str(),
-            padRight(rows[i].info.ending, 12).c_str(),
-            rows[i].count);
-    }
-
-    fclose(out);
-    cout << "Отладочный файл записан: " << filename << endl;
-}
-
-// =====================================================================================
 
 // ФУНКЦИЯ ЗАПИСИ В ФАЙЛ
 //  принимает вектор по константной ссылке и имя файла по константной ссылке
