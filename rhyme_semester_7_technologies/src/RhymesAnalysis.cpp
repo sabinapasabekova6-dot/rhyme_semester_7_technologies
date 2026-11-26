@@ -169,6 +169,7 @@ string to_phonetic(string_view word) {
             }
             sounds.push_back(vowel);
         } else if (ch != "ь" && ch != "ъ") {
+            if (ch == "и" && (previous == "ж" || previous == "ш")) ch = "ы";
             sounds.push_back(ch);
         }
         previous = ch;
@@ -383,6 +384,10 @@ string stressed_tail(string_view word, size_t offset) {
     // При обработке отдельного хвоста "е", "ё", "ю", "я" получают
     // начальный "й". В рифме отсчёт начинается с самой гласной.
     if (phonetic.find("й") == 0) phonetic.erase(0, 2);
+    if (offset >= 2 && tail.substr(0, 2) == "и") {
+        string_view previous = word.substr(offset - 2, 2);
+        if (previous == "ж" || previous == "ш") phonetic.replace(0, 2, "ы");
+    }
     return phonetic;
 }
 
@@ -474,7 +479,7 @@ RhymeWord prepare_rhyme_word(string_view word) {
 // Возвращаемые значения:
 //     0 - мягкость конечного т различается или ударные хвосты отличаются
 //     1 - известные ударные хвосты совпадают при одинаковой мягкости
-//     оценка по общему суффиксу, если хотя бы одно ударение неизвестно
+//     оценка по общему суффиксу, если он включает известный ударный хвост
 double compare_rhyme_words(const RhymeWord& w1, const RhymeWord& w2) {
     if (w1.soft_final_t != w2.soft_final_t &&
         phonetic_ends_with(w1.phonetic, "т") && phonetic_ends_with(w2.phonetic, "т")) {
@@ -482,6 +487,14 @@ double compare_rhyme_words(const RhymeWord& w1, const RhymeWord& w2) {
     }
     if (!w1.stressed_tail.empty() && !w2.stressed_tail.empty()) {
         if (w1.stressed_tail == w2.stressed_tail) return 1.0;
+        return 0.0;
+    }
+    // Если ударение известно у одного слова, совпадение должно начинаться
+    // не позже его ударной гласной.
+    if (!w1.stressed_tail.empty() && !phonetic_ends_with(w2.phonetic, w1.stressed_tail)) {
+        return 0.0;
+    }
+    if (!w2.stressed_tail.empty() && !phonetic_ends_with(w1.phonetic, w2.stressed_tail)) {
         return 0.0;
     }
     return similarity(w1.phonetic, w2.phonetic);

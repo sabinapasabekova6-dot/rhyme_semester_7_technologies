@@ -16,6 +16,8 @@ struct VerbInfo{
 
 class IdentVerbs {
 public:
+	static constexpr uint8_t default_min_score = 50;
+
 	explicit IdentVerbs(const string& src);
 	~IdentVerbs() = default;
 
@@ -30,7 +32,7 @@ public:
 	// Метод возвращающий только слова с установленным порогом "похожести" на глагол
 	// Параметры: min_score - включительный порог веса (по умолчанию 50).
 	// Возвращает слова с ненулевым весом не ниже min_score.
-	vector<VerbInfo> ident_verbs(uint8_t min_score = 50); 
+	vector<VerbInfo> ident_verbs(uint8_t min_score = default_min_score);
 	// Доступ для тестов:
     const vector<string>& words() { return sentence_; }
 
@@ -53,9 +55,10 @@ private:
 	static bool is_cyrillic_word(const string& w);
 	
 // Для анализа нормализованной структуры
-	
+	VerbInfo analysis_word_at(std::size_t index);
 
 // поля класса:
 	vector<string> sentence_;
+	vector<bool> phrase_start_; // слово стоит в начале строки или после знака препинания
 	uint64_t num_ = 0;
 }; // IdentVerbs

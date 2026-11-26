@@ -228,13 +228,33 @@ VerbInfo IdentVerbs::analysis_word(const string& word) {
     return info;
 }
 
-// Метод анализирующий и возвращающий статистику по всем словам предложения 
+// Дополняет разбор слова проверкой его положения в предложении.
+VerbInfo IdentVerbs::analysis_word_at(size_t index) {
+    VerbInfo info = analysis_word(sentence_[index]);
+    info.num = num_;
+    if (info.score == 0 || index == 0 || phrase_start_[index]) return info;
+
+    // Предлог помогает распознать падежные формы в сочетаниях
+    // «с корнем», «над уровнем» и «до начала».
+    const string_view prepositions[] = {
+        "с", "со", "над", "под", "подо", "пред", "перед", "передо", "за", "между",
+        "в", "во", "на", "о", "об", "обо", "при", "по", "до", "из", "изо", "от", "ото",
+        "без", "безо", "для", "к", "ко", "через", "сквозь", "у"
+    };
+    for (string_view preposition : prepositions) {
+        if (sentence_[index - 1] == preposition) {
+            info.score = 0;
+            break;
+        }
+    }
+    return info;
+}
+
+// Метод анализирующий и возвращающий статистику по всем словам предложения
 vector<VerbInfo> IdentVerbs::analysis_all_words() {
 	vector<VerbInfo> out;
-	for (const string& w : sentence_){
-		VerbInfo info = analysis_word(w);
-        info.num = num_;
-        out.push_back(std::move(info));
+	for (size_t i = 0; i < sentence_.size(); ++i) {
+		out.push_back(analysis_word_at(i));
 	}
 	return out;
 }
@@ -243,11 +263,10 @@ vector<VerbInfo> IdentVerbs::analysis_all_words() {
 // по умолчанию вес более 50 (от 1 до 100)
 vector<VerbInfo> IdentVerbs::ident_verbs(uint8_t min_score) {
 	vector<VerbInfo> out;
-	for (const auto& w : sentence_) {
-		VerbInfo info = analysis_word(w);
+	for (size_t i = 0; i < sentence_.size(); ++i) {
+		VerbInfo info = analysis_word_at(i);
 		// Нулевой вес означает отказ: такой результат не включаем даже при пороге 0.
 		if (info.score > 0 && info.score >= min_score){
-			info.num = num_;
 			out.push_back(move(info));
 		}
 	}
@@ -271,6 +290,7 @@ bool IdentVerbs::is_separator(unsigned char ch) {
 // Метод возвращающая структуру слов, содержащихся в переданном предложении src без знаков пунктуации
 void IdentVerbs::parse_sentence(const string& src){
 	string current; // промежуточная строка для "накопления" букв слова
+	bool phrase_start = true;
 	for (size_t i = 0; i < src.size(); ++i){
 		unsigned char c = static_cast<unsigned char>(src[i]);
 		if (is_separator(c)){
@@ -278,12 +298,17 @@ void IdentVerbs::parse_sentence(const string& src){
 				sentence_.push_back(current); // кладем слово в массив
 				current.clear(); // очищаем для нового слова
 			}
+			if (!isspace(c)) phrase_start = true;
 			continue;
 		}
 		if (c == 0xC2 || c == 0xE2) {
 			if (!current.empty()) {
 				sentence_.push_back(current);
 				current.clear();
+			}
+			// Неразрывные пробелы разделяют слова внутри одной группы.
+			if (src.compare(i, 2, "\u00A0") != 0 && src.compare(i, 3, "\u202F") != 0) {
+				phrase_start = true;
 			}
 			i = i + 1;
 			while (i < src.size() && (static_cast<unsigned char>(src[i]) & 0xC0) == 0x80) {
@@ -304,8 +329,13 @@ void IdentVerbs::parse_sentence(const string& src){
 					sentence_.push_back(current);
 					current.clear();
 				}
+				phrase_start = true;
 				continue;
 			}
+		}
+		if (current.empty()) {
+			phrase_start_.push_back(phrase_start);
+			phrase_start = false;
 		}
 		current += static_cast<char>(c);
 	}
@@ -328,6 +358,7 @@ void IdentVerbs::extract_sentence_num() {
     }
     num_ = val;
     sentence_.erase(sentence_.begin());
+    phrase_start_.erase(phrase_start_.begin());
 }
 
 // Метод приведения одного слова к нижнему регистру

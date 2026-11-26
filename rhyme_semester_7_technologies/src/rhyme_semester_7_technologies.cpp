@@ -8,7 +8,7 @@
 #include "RhymesAnalysis.h"
 
 // Настройки анализа (меняются здесь в одном месте)
-const int MIN_VERB_SCORE = 50; // минимальный вес слова, чтобы считать его глаголом (0..100)
+const int MIN_VERB_SCORE = IdentVerbs::default_min_score; // минимальный вес глагола (0..100)
 const double MIN_SIMILARITY = 0.5; // минимальная похожесть окончаний для рифмы (0.0..1.0)
 
 static bool outputExists(const string& path) {

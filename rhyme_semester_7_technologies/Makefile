@@ -75,6 +75,9 @@ $(TEST_STRESS): $(OBJ_PREVIEW) tests/test_rhyme_stress.cpp
 rhyme_preview: rhyme_preview.cpp $(OBJ_PREVIEW)
 	$(CXX) $(CXXFLAGS) $^ -o $@
 
+stress_candidates.exe: lib/stress_candidates.cpp $(OBJ_VERB)
+	$(CXX) $(CXXFLAGS) $^ -o $@
+
 # Собрать и запустить все тесты
 test: $(ALL_TESTS)
 	@echo
@@ -122,7 +125,7 @@ run_rhyme_stress: $(TEST_STRESS)
 # ============================================================
 
 clean:
-	rm -f $(ALL_TESTS) rhyme_preview $(APP_EXE) $(OBJ_APP) $(OBJ_APP:.o=.d)
+	rm -f $(ALL_TESTS) rhyme_preview stress_candidates.exe $(APP_EXE) $(OBJ_APP) $(OBJ_APP:.o=.d)
 
 help:
 	@echo "Доступные цели:"
