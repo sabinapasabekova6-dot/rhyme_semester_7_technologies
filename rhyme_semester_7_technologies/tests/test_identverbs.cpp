@@ -203,6 +203,32 @@ TEST(AnalysisWord, Present) {
     EXPECT_EQ(info.ending, "ешь");
 }
 
+TEST(IdentVerbsContext, RejectsCaseFormsAfterPrepositions) {
+    IdentVerbs sentence("С\u00A0корнем выдернем дерево. Над уровнем моря пролетим "
+                        "до начала дождя. В чем дело? Дёрнем верёвку, надо спешить.");
+    vector<VerbInfo> all_words = sentence.analysis_all_words();
+    std::set<std::string> rejected;
+    for (const VerbInfo& word : all_words) {
+        if (word.score == 0) rejected.insert(word.verb);
+    }
+    EXPECT_EQ(rejected.count("корнем"), 1u);
+    EXPECT_EQ(rejected.count("уровнем"), 1u);
+    EXPECT_EQ(rejected.count("начала"), 1u);
+
+    std::set<std::string> verbs;
+    for (const VerbInfo& word : sentence.ident_verbs()) verbs.insert(word.verb);
+    EXPECT_EQ(verbs, (std::set<std::string>{
+        "выдернем", "пролетим", "дёрнем", "спешить"
+    }));
+}
+
+TEST(IdentVerbsContext, KeepsVerbAcrossPunctuation) {
+    IdentVerbs sentence("Кто за? Дёрнем верёвку.");
+    vector<VerbInfo> verbs = sentence.ident_verbs();
+    ASSERT_EQ(verbs.size(), 1u);
+    EXPECT_EQ(verbs[0].verb, "дёрнем");
+}
+
 TEST(AnalysisWord, NounEndingInL) {
     auto info = IdentVerbs::analysis_word("стол");
     EXPECT_LT(info.score, 5);

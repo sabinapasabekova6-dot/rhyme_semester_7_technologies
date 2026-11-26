@@ -3,22 +3,8 @@
 #include "MorphRules.h"
 #include "IdentVerbs.h"
 
-#include <cstdio>
 #include <fstream>
-#include <iostream>
 #include <string>
-#include <vector>
-
-static std::string hex_bytes(const std::string& s) {
-    std::string out;
-    char buf[4];
-    for (unsigned char c : s) {
-        snprintf(buf, sizeof(buf), "%02X ", c);
-        out += buf;
-    }
-    if (!out.empty() && out.back() == ' ') out.pop_back();
-    return out;
-}
 
 // ---- 1. Доступны ли файлы из текущей рабочей директории ----
 TEST(Diagnostic, FilesOpenableFromCwd) {
@@ -29,11 +15,8 @@ TEST(Diagnostic, FilesOpenableFromCwd) {
     };
     for (const char* p : files) {
         std::ifstream f(p, std::ios::binary);
-        bool ok = static_cast<bool>(f);
-        std::cout << "[FileAccess] " << p << " -> "
-                  << (ok ? "OK" : "NOT FOUND") << "\n";
-        EXPECT_TRUE(ok) << "Не открывается " << p
-                        << " — вероятно, не та CWD.";
+        EXPECT_TRUE(f.is_open()) << "Не открывается " << p
+                                << " — вероятно, не та CWD.";
     }
 }
 
@@ -45,9 +28,6 @@ TEST(Diagnostic, RawFileBytesLookLikeUtf8) {
         if (!f) { ADD_FAILURE() << "cannot open " << p; continue; }
         std::string data((std::istreambuf_iterator<char>(f)),
                          std::istreambuf_iterator<char>());
-        std::cout << "[RawBytes] " << p
-                  << " size=" << data.size() << "\n";
-
         if (data.size() >= 3
             && (unsigned char)data[0] == 0xEF
             && (unsigned char)data[1] == 0xBB
@@ -86,7 +66,6 @@ TEST(Diagnostic, LoadedTablesNonEmpty) {
         {"participleSuffixes", r.participleSuffixes.size()},
     };
     for (auto& row : rows) {
-        std::cout << "[Rules] " << row.name << " = " << row.n << "\n";
         EXPECT_GT(row.n, 0u) << "Таблица " << row.name << " пуста.";
     }
 }
@@ -99,30 +78,11 @@ TEST(Diagnostic, InfinitiveAtRuleExists) {
     for (const auto& rule : r.endingsInfinitive)
         if (rule.text == at) { found = true; break; }
 
-    if (!found) {
-        std::cout << "Первые 5 правил endingsInfinitive (hex):\n";
-        int i = 0;
-        for (const auto& rule : r.endingsInfinitive) {
-            if (++i > 5) break;
-            std::cout << "  " << hex_bytes(rule.text)
-                      << "  score=" << (int)rule.score << "\n";
-        }
-    }
-    EXPECT_TRUE(found) << "Правила 'ать' нет. Сравни hex выше с ожидаемым "
-                       << "D0 B0 D1 82 D1 8C.";
+    EXPECT_TRUE(found) << "Правила 'ать' нет.";
 }
 
 // ---- 5. Сквозной прогон analysis_word ----
 TEST(Diagnostic, AnalysisWordProbe) {
-    const char* words[] = {"читать", "говорить", "делать", "идти"};
-    for (const char* w : words) {
-        VerbInfo info = IdentVerbs::analysis_word(w);
-        std::cout << "word=" << w
-                  << " score=" << (int)info.score
-                  << " stem=[" << info.stem << "]"
-                  << " ending=[" << info.ending << "]"
-                  << " ending_hex=[" << hex_bytes(info.ending) << "]\n";
-    }
     VerbInfo r = IdentVerbs::analysis_word("читать");
     EXPECT_GT(r.score, 5) << "score=5 => ни одно окончание не совпало.";
 }

@@ -47,6 +47,26 @@ TEST(RhymeStress, DistinguishesHardAndSoftFinalT) {
     EXPECT_DOUBLE_EQ(compare_rhyme_words(soft_t, unknown_stress), 0.0);
 }
 
+TEST(RhymeStress, ChecksKnownStressAgainstUnstressedFallback) {
+    RhymeWord known = prepare_rhyme_word("рассказывала");
+    RhymeWord different{to_phonetic("бывала"), "", false};
+    RhymeWord similar{to_phonetic("подсказывала"), "", false};
+
+    ASSERT_FALSE(known.stressed_tail.empty());
+    EXPECT_GE(similarity(known.phonetic, different.phonetic), min_rhyme_score);
+    EXPECT_DOUBLE_EQ(compare_rhyme_words(known, different), 0.0);
+    EXPECT_DOUBLE_EQ(compare_rhyme_words(different, known), 0.0);
+    EXPECT_GE(compare_rhyme_words(known, similar), min_rhyme_score);
+}
+
+TEST(RhymeStress, UsesHardConsonantBeforeStressedI) {
+    RhymeWord first = prepare_rhyme_word("жить");
+    RhymeWord second = prepare_rhyme_word("спросить");
+    EXPECT_EQ(first.stressed_tail, "ыт");
+    EXPECT_EQ(second.stressed_tail, "ит");
+    EXPECT_DOUBLE_EQ(compare_rhyme_words(first, second), 0.0);
+}
+
 TEST(RhymeStress, ChecksStressedTailInBothSearchPaths) {
     RhymeWord first = prepare_rhyme_word("возражала");
     RhymeWord second = prepare_rhyme_word("провожала");
@@ -134,6 +154,7 @@ void print_corpus_coverage(const string& path) {
 
 TEST(RhymeStress, CorpusCoverage) {
     print_corpus_coverage("test_MiM.txt");
+    print_corpus_coverage("test_MI.txt");
     print_corpus_coverage("tests/text2.txt");
 }
 
