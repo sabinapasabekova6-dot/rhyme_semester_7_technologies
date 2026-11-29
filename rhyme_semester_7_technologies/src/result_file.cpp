@@ -283,5 +283,5 @@ void writeToFile(const vector<RhymeStats>& stats, const string& filename) {
     }
 
     fclose(out);
-    cout << "Результаты успешно записаны в файл: " << filename << endl;
+    cout << "Файл статистики по парам рифмующихся глаголов \"" << filename << "\" создан.\n";
 }

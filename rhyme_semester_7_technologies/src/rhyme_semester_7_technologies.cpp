@@ -1,7 +1,9 @@
 #include <string>
 #include <filesystem>
 #include <iostream>
+#ifdef _WIN32
 #include <windows.h>
+#endif
 #include "Total_Header.h"
 #include "MorphRules.h"
 #include "RhymesAnalysis.h"
@@ -10,16 +12,22 @@
 const int MIN_VERB_SCORE = IdentVerbs::default_min_score; // минимальный вес глагола (0..100)
 const double MIN_SIMILARITY = 0.5; // минимальная похожесть окончаний для рифмы (0.0..1.0)
 
-static bool outputExists(const string& path) {
+bool outputExists(const string& path) {
     std::error_code error;
     return std::filesystem::exists(path, error);
 }
 
-static void analyzeFile(const string& path) {
+void analyzeFile(const string& path) {
     const string numberedPath = buildNumberedSentencesFileName(path);
     const string outputPath = std::filesystem::path(path).replace_extension().string() + "_result_file.txt";
     if (outputExists(numberedPath) || outputExists(outputPath)) {
-        cout << "Выходные файлы для этого текста уже существуют и будут перезаписаны при записи.\n";
+        cout << "Для этого текста уже есть выходные файлы.\n"
+                "Перезаписать файлы? [y/n]: ";
+        string answer;
+        if (!getline(cin, answer) || answer != "y") {
+            cout << "Анализ отменён.\n\n";
+            return;
+        }
     }
 
     writeNumberedSentences(path);
@@ -49,9 +57,11 @@ static void analyzeFile(const string& path) {
 }
 
 int main() {
-    // UTF-8 ввод/вывод консоли
+#ifdef _WIN32
+    // Включаем UTF-8 для ввода и вывода в консоли Windows.
     SetConsoleCP(CP_UTF8);
     SetConsoleOutputCP(CP_UTF8);
+#endif
     // setlocale НЕ трогаем — оставляем "C", чтобы isalpha/isspace
     // работали только с ASCII, а UTF-8-байты >= 128 они не трогали
 
@@ -63,13 +73,14 @@ int main() {
         cin.get();
         return 1;
     }
-    while (true) {
+    bool exitRequested = false;
+    while (!exitRequested) {
         const string path = requestValidInputFile();
-        if (path.empty()) {
-            cout << "Программа завершена.\n";
-            return 0;
+        exitRequested = path.empty();
+        if (!exitRequested) {
+            analyzeFile(path);
         }
-
-        analyzeFile(path);
     }
+    cout << "Программа завершена.\n";
+    return 0;
 }

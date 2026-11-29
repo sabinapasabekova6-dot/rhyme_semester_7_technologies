@@ -9,9 +9,10 @@ using namespace std;
 //   2) файл существует и открывается для чтения;
 //   3) файл не пустой.
 string requestValidInputFile() {
-    while (true) {
+    string filename;
+    bool fileReady = false;
+    while (!fileReady) {
         cout << "Введите имя входного файла (или # для выхода): ";
-        string filename;
         if (!getline(cin, filename) || filename == "#") {
             return {};
         }
@@ -40,10 +41,10 @@ string requestValidInputFile() {
             continue;
         }
 
-        // Все проверки пройдены 
-        cout << "Файл \"" << filename << "\" успешно открыт \n";
-        return filename;
+        fileReady = true;
     }
+    cout << "Файл \"" << filename << "\" успешно открыт \n";
+    return filename;
 }
 
 // строит имя выходного файла на основе имени входного:
@@ -83,7 +84,7 @@ bool isLetterChar(char ch) {
     if (c >= 0x80 && c <= 0xBF) return true;
 
     // 3) CP1251: А-Я (0xC0..0xDF), а-я (0xE0..0xFF), Ё (0xA8), ё (0xB8)
-    if (c >= 0xC0 && c <= 0xFF) return true;
+    if (c >= 0xC0) return true;
     if (c == 0xA8 || c == 0xB8) return true;
 
     return false;
@@ -180,6 +181,11 @@ void writeNumberedSentences(const string& inputFileName) {
     for (int i = 0; i < textLength; i++) {
         char currentChar = text[i];
 
+        // Обрабатываем Windows-перенос строки CRLF как один перевод строки.
+        if (currentChar == '\r' && i + 1 < textLength && text[i + 1] == '\n') {
+            continue;
+        }
+
         // пока currentSentence пустой (новое предложение ещё не началось) -
         // пропускаем пробелы, табуляцию и переводы строк между предложениями
         if (currentSentence.empty() &&
@@ -243,7 +249,7 @@ void writeNumberedSentences(const string& inputFileName) {
 
     outputFile.close();
 
-    cout << "Файл \"" << outputFileName << "\" создан. Найдено предложений: " << sentenceNumber << "\n";
+    cout << "Файл нумерованных предложений \"" << outputFileName << "\" создан.\n";
 }
 
 vector<string> readNumberedSentences(const string& filename) {
