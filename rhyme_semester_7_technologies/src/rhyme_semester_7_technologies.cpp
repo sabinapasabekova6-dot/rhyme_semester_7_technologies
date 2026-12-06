@@ -12,11 +12,21 @@
 const int MIN_VERB_SCORE = IdentVerbs::default_min_score; // минимальный вес глагола (0..100)
 const double MIN_SIMILARITY = 0.5; // минимальная похожесть окончаний для рифмы (0.0..1.0)
 
+// Функция проверяет существование выходного пути, чтобы запросить разрешение на перезапись
+// Параметры:
+//     path - путь к выходному файлу
+// Возвращаемое значение:
+//     true - путь существует
+//     false - путь отсутствует или его не удалось проверить
 bool outputExists(const string& path) {
     std::error_code error;
     return std::filesystem::exists(path, error);
 }
 
+// Функция просит подтвердить перезапись существующих результатов, затем нумерует
+// предложения, ищет рифмующиеся глаголы и записывает статистику в файл
+// Параметры:
+//     path - путь к входному файлу с текстом
 void analyzeFile(const string& path) {
     const string numberedPath = buildNumberedSentencesFileName(path);
     const string outputPath = std::filesystem::path(path).replace_extension().string() + "_result_file.txt";
@@ -56,6 +66,11 @@ void analyzeFile(const string& path) {
     cout << "Готово.\n\n";
 }
 
+// Функция проверяет загрузку словаря и запускает анализ файлов
+// в цикле до команды выхода или завершения ввода
+// Возвращаемое значение:
+//     0 - штатное завершение программы
+//     1 - не загружены основные таблицы окончаний
 int main() {
 #ifdef _WIN32
     // Включаем UTF-8 для ввода и вывода в консоли Windows.
