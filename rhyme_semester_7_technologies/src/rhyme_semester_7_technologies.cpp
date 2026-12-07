@@ -42,25 +42,23 @@ void analyzeFile(const string& path) {
 
     writeNumberedSentences(path);
     vector<string> sentences = readNumberedSentences(numberedPath);
-
     vector<RhymeStats> stats;
-
     if (sentences.empty()) {
         cout << "Не удалось прочитать предложения для анализа.\n";
-        // НЕ выходим — ниже создадим пустой файл статистики
+        // не выходим - ниже создадим пустой файл статистики
     } else {
         vector<VerbInfo> verbs = collect_verbs(sentences, MIN_VERB_SCORE);
 
         if (!verbs.empty()) {
             stats = buildRhymeStats(verbs, MIN_SIMILARITY);
         } else {
-            cout << "Глаголов не найдено — файл статистики будет пустым "
+            cout << "Глаголов не найдено - файл статистики будет пустым "
                     "(только заголовок).\n";
         }
         cout << "Найдено пар рифм: " << stats.size() << "\n";
     }
 
-    // ВСЕГДА пишем файл — даже если статистика пустая
+    // всегда пишем файл - даже если статистика пустая
     writeToFile(stats, outputPath);
 
     cout << "Готово.\n\n";
@@ -77,7 +75,7 @@ int main() {
     SetConsoleCP(CP_UTF8);
     SetConsoleOutputCP(CP_UTF8);
 #endif
-    // setlocale НЕ трогаем — оставляем "C", чтобы isalpha/isspace
+    // setlocale не трогаем - оставляем "C", чтобы isalpha/isspace
     // работали только с ASCII, а UTF-8-байты >= 128 они не трогали
 
     cout << "Анализ рифмующихся глаголов\n\n";

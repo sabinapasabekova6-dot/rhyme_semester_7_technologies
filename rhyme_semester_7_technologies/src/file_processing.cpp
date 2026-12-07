@@ -207,7 +207,7 @@ void writeNumberedSentences(const string& inputFileName) {
             continue;
         }
 
-        // добавляем текущий символ в собираемое предложение
+        // добавляем текущий символ в собираемое предложение если это не пробельное что-то 
         currentSentence += currentChar;
 
         // isTerminalPunctuation - true, если текущий символ это точка, восклицательный или вопросительный знак
@@ -230,7 +230,7 @@ void writeNumberedSentences(const string& inputFileName) {
                 i = i + 1;
                 currentSentence += text[i];
             }
-
+			// предложение закончиллось  пишем его в файл 
             flushSentence(outputFile, currentSentence, sentenceNumber);
             continue;
         }
@@ -238,12 +238,12 @@ void writeNumberedSentences(const string& inputFileName) {
         // если текущий символ - перевод строки, проверяем символ ПЕРЕД ним
         // (в тексте, который мы уже собрали в currentSentence)
         if (currentChar == '\n') {
-            bool needFlush = false;
+            bool needFlush = false;//изначально считаем что записывать не нужно
 
             if (currentSentence.size() > 1) {
-                char previousChar = currentSentence[currentSentence.size() - 2];
-                if (!isLetterChar(previousChar)) {
-                    needFlush = true;
+                char previousChar = currentSentence[currentSentence.size() - 2];//символ перед переносом 
+                if (!isLetterChar(previousChar)) {//если не буква 
+                    needFlush = true;//  то строка закончилась 
                 }
             }
 

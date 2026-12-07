@@ -7,7 +7,7 @@
 
 using std::string_view, std::move, std::string;
 
-// Функция ищет самое длинное (а при равной длине - самое весомое) правило,
+// Функция ищет самое длинное (а при равной длине - с большим весом) окончание,
 // которым заканчивается слово, оставляя хотя бы один байт основы
 // Параметры:
 //     word - слово, в котором ищем окончание или суффикс
@@ -15,7 +15,7 @@ using std::string_view, std::move, std::string;
 //     best - текущий лучший результат (для последовательного вызова
 //            по нескольким таблицам, при первом вызове - nullptr)
 // Возвращаемое значение:
-//     Указатель на лучшее правило либо best, если его не удалось улучшить
+//     Указатель на лучшее правило, либо best, если его не нашлось лучше
 const MorphemeRule* try_rule_table(string_view word,
 								const vector<MorphemeRule>& table,
 								const MorphemeRule* best) {
@@ -102,19 +102,24 @@ void match_verb_form(string_view word, const vector<string>& forms,
                      const vector<MorphemeRule>& weights,
                      bool takes_suffix, VerbForm& best) {
     string_view ending;
+	// перебираем окончания и ищем есть ли окончание длиннее того что уже определено
     for (const string& form : forms) {
         if (form.size() > ending.size() && ends_with(word, form)) ending = form;
     }
     if (ending.empty()) return;
-
+	// ищем в таблице самый длинный хвост
     const MorphemeRule* weight = try_rule_table(word, weights, nullptr);
+	// выходим если правила не найдено
     if (!weight || weight->text.size() < ending.size()) return;
+	// уже сохранен вариант более длинного хвоста
     if (best.weight && weight->text.size() < best.weight->text.size()) return;
+	// хвосты одинаковой длины, но вес нового правила меньше или равен
     if (best.weight && weight->text.size() == best.weight->text.size()
         && weight->score <= best.weight->score) return;
 
     best.ending = ending;
     best.weight = weight;
+	// сохраняем флаг для следующего шага разбора, 
     best.takes_suffix = takes_suffix;
 }
 
