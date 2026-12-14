@@ -112,11 +112,6 @@ string vectorToString(const vector<int>& vec) {
             result += ","; //  добавление разделителя-запятой между числами
         }
     }
-
-    // если результат заполнен и все числа перенесены ставим точку 
-    if (!result.empty()) {
-        result += ".";
-    }
     return result;
 }
 
@@ -317,6 +312,7 @@ void writeToFile(const vector<RhymeStats>& stats, const string& filename) {
 
     // BOM, чтобы Блокнот и Excel узнали UTF-8
     fputs("\xEF\xBB\xBF", out);
+	fprintf(out, "Найдено пар рифм: %ld\n", stats.size());
 
     writeRow(out, "Рифмы", "Сколько раз рифма", "Сколько раз", "В каких предложениях", "Сколько раз", "В каких предложениях");
     writeRow(out, "", "встретилась в тексте", "в тексте", "встретилось 1-е слово", "в тексте", "встретилось 2-е слово");
