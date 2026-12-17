@@ -297,7 +297,7 @@ TEST(CommonSuffixLenTest, MixedLatinCyrillic) {
 }
 
 TEST(CommonSuffixLenTest, Utf8Boundaries) {
-    // Один символ = один, не два/три байта
+    // считаем символы, а не байты UTF-8
     EXPECT_EQ(common_suffix_len("я", "я"), 1u);
     EXPECT_EQ(common_suffix_len("яя", "яя"), 2u);
     EXPECT_EQ(common_suffix_len("ая", "уя"), 1u);
@@ -359,20 +359,20 @@ TEST(SimilarityTest, LatinWorks) {
 }
 
 TEST(SimilarityTest, IdenticalPhoneticRhymes) {
-    // Фонетически идентичные слова (после to_phonetic) => 1.0
+    // одинаковые фонетические записи получают оценку 1.0
     EXPECT_DOUBLE_EQ(similarity(to_phonetic("друг"), to_phonetic("друк")), 1.0);
     EXPECT_DOUBLE_EQ(similarity(to_phonetic("лед"),  to_phonetic("лет")),  1.0);
     EXPECT_DOUBLE_EQ(similarity(to_phonetic("зуб"),  to_phonetic("зуп")),  1.0);
 }
 
 TEST(SimilarityTest, RealRhymesHighSimilarity) {
-    // Неплохие глагольные рифмы => высокий коэффициент
+    // глагольные рифмы получают высокий коэффициент
     EXPECT_GT(similarity(to_phonetic("делать"), to_phonetic("гулять")), 0.5);
     EXPECT_GT(similarity(to_phonetic("любить"), to_phonetic("губить")), 0.5);
 }
 
 TEST(SimilarityTest, NonRhymesLowSimilarity) {
-    // Совсем не рифмуются
+    // проверяем пары с низким сходством
     EXPECT_LT(similarity(to_phonetic("делать"), to_phonetic("писать")), 0.5);
     EXPECT_LT(similarity(to_phonetic("кот"),    to_phonetic("пёс")),    0.5);
 }

@@ -6,7 +6,6 @@ using namespace std;
 #include <iostream>
 #include <string>
 #include <vector>
-#include <fstream>
 #include <cstdio>
 #include <map>
 #include <algorithm>
@@ -54,15 +53,13 @@ bool isLessAlpha(const string& a, const string& b) {
 //     globalStats - таблица уникальных слов, пополняется при первом вхождении
 //     indexOfWord - индекс для быстрого поиска слова в таблице, пополняется вместе с ней
 //     word - глагол
-//     stem - его основа
 //     sentenceNum - номер предложения, где слово встретилось
 void addWordToGlobalStats(vector<WordGlobalStats>& globalStats, map<string, int>& indexOfWord,
-                          const string& word, const string& stem, int sentenceNum) {
+                          const string& word, int sentenceNum) {
     // если слова еще нет в таблице - создаем для него пустую запись
     if (indexOfWord.count(word) == 0) {
         WordGlobalStats newStat;
         newStat.word = word;
-        newStat.stem = stem;
         newStat.totalCount = 0;
         globalStats.push_back(newStat);
         indexOfWord[word] = (int)globalStats.size() - 1; // запоминаем, где запись лежит
@@ -235,7 +232,7 @@ void writeRow(FILE* out, const string& c1, const string& c2, const string& c3,
 // по звучанию и собирает статистику для каждой пары, прошедшей порог
 // Параметры:
 //     verbs - все найденные глаголы (по одной записи на каждое вхождение в текст)
-//     minSimilarity - порог похожести звучания от 0 до 1
+//     minSimilarity - порог схожести звучания от 0 до 1
 // Возвращаемое значение:
 //     Отсортированный вектор статистики по парам рифм
 vector<RhymeStats> buildRhymeStats(const vector<VerbInfo>& verbs, double minSimilarity) {
@@ -243,12 +240,13 @@ vector<RhymeStats> buildRhymeStats(const vector<VerbInfo>& verbs, double minSimi
 
     if (verbs.empty()) return result;
 
-    // ШАГ 1. Таблица уникальных слов. Каждое вхождение слова учитывается
-    // ровно один раз, поэтому счетчики и номера предложений получаются точными.
+    // 1. Таблица уникальных слов. Каждое вхождение слова учитывается
+    // ровно один раз, поэтому счетчики и номера предложений получаются точными
     vector<WordGlobalStats> words;
     map<string, int> indexOfWord;
+	// считаем сколько раз встретилось слово и в каких предложениях
     for (int i = 0; i < (int)verbs.size(); i++) {
-        addWordToGlobalStats(words, indexOfWord, verbs[i].verb, verbs[i].stem, (int)verbs[i].num);
+        addWordToGlobalStats(words, indexOfWord, verbs[i].verb, (int)verbs[i].num);
     }
 
     // номера предложений по возрастанию (1, 3, 5, 5)
@@ -259,26 +257,20 @@ vector<RhymeStats> buildRhymeStats(const vector<VerbInfo>& verbs, double minSimi
     // слова по алфавиту: тогда пары ниже получатся сразу в алфавитном порядке
     sort(words.begin(), words.end(), wordLess);
 
-    // ШАГ 2. Фонетическая запись считается один раз для каждого уникального слова
+    // 2. Фонетическая запись считается один раз для каждого уникального слова
     vector<RhymeWord> phonetic(words.size());
     for (int i = 0; i < (int)words.size(); i++) {
         phonetic[i] = prepare_rhyme_word(words[i].word);
     }
 
-    // ШАГ 3. Перебираем пары УНИКАЛЬНЫХ слов (i < j), поэтому пара
+    // 3. Перебираем пары УНИКАЛЬНЫХ слов (i < j), поэтому пара
     // "слово - то же слово" и повторы пар возникнуть не могут
     for (int i = 0; i < (int)words.size(); i++) {
         for (int j = i + 1; j < (int)words.size(); j++) {
-
             // окончания недостаточно похожи - не рифма
             if (compare_rhyme_words(phonetic[i], phonetic[j]) < minSimilarity) {
                 continue;
             }
-            // TODO: Подумать над этим
-            // // однокоренные слова (арестовали - арестовать) - не рифма
-            // if (is_same_root(words[i].word, words[i].stem, words[j].word, words[j].stem)) {
-            //     continue;
-            // }
 
             RhymeStats rs;
             rs.verb1 = words[i].word;
@@ -312,7 +304,7 @@ void writeToFile(const vector<RhymeStats>& stats, const string& filename) {
 
     // BOM, чтобы Блокнот и Excel узнали UTF-8
     fputs("\xEF\xBB\xBF", out);
-	fprintf(out, "Найдено пар рифм: %ld\n", stats.size());
+        fprintf(out, "Найдено пар рифм: %zu\n", stats.size());
 
     writeRow(out, "Рифмы", "Сколько раз рифма", "Сколько раз", "В каких предложениях", "Сколько раз", "В каких предложениях");
     writeRow(out, "", "встретилась в тексте", "в тексте", "встретилось 1-е слово", "в тексте", "встретилось 2-е слово");

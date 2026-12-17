@@ -1,4 +1,5 @@
 #include "RhymesAnalysis.h"
+#include <cctype>
 #include <fstream>
 #include <sstream>
 #include <unordered_map>
@@ -78,12 +79,12 @@ string lower_word(string_view word) {
             ++i;
         } else if (c == 0xD0 && i + 1 < result.size()) {
             unsigned char b = static_cast<unsigned char>(result[i + 1]);
-            if (b >= 0x90 && b <= 0x9F) {          // А..П
+            if (b >= 0x90 && b <= 0x9F) {          // диапазон А..П
                 result[i + 1] = static_cast<char>(b + 0x20);
-            } else if (b >= 0xA0 && b <= 0xAF) {   // Р..Я
+            } else if (b >= 0xA0 && b <= 0xAF) {   // диапазон Р..Я
                 result[i]     = static_cast<char>(0xD1);
                 result[i + 1] = static_cast<char>(b - 0x20);
-            } else if (b == 0x81) {                // Ё
+            } else if (b == 0x81) {                // буква Ё
                 result[i]     = static_cast<char>(0xD1);
                 result[i + 1] = static_cast<char>(0x91);
             }
@@ -116,8 +117,8 @@ size_t first_char_bytes(string_view text) {
 void assimilate_voicing(vector<string_view>& sounds) {
     const string_view voiced[] = {"б", "в", "г", "д", "ж", "з"};
     const string_view unvoiced[] = {"п", "ф", "к", "т", "ш", "с"};
-    bool devoice = true; // конец слова
-    bool voice = false;
+    bool devoice = true; // оглушить
+    bool voice = false; // озвончить
     for (size_t i = sounds.size(); i > 0; --i) {
         string_view& sound = sounds[i - 1];
         for (size_t j = 0; j < 6; ++j) {
@@ -134,7 +135,7 @@ void assimilate_voicing(vector<string_view>& sounds) {
         devoice = sound == "п" || sound == "ф" || sound == "к" || sound == "т"
                || sound == "ш" || sound == "с" || sound == "х" || sound == "ц"
                || sound == "ч" || sound == "щ";
-        // "в" само оглушается, но не озвончает предыдущий согласный.
+        // "в" само оглушается, но не озвончает предыдущий согласный
         voice = sound == "б" || sound == "г" || sound == "д" || sound == "ж" || sound == "з";
     }
 }
@@ -147,18 +148,23 @@ void assimilate_voicing(vector<string_view>& sounds) {
 //     фонетическая запись без учёта ударений и редукции гласных
 string to_phonetic(string_view word) {
     string lword = lower_word(word);
+	// храним оставшуюся часть слова
     string_view remaining = lword;
+	// хранит последний обработанный символ
     string_view previous;
+	// хранит фонетическое представление слова
     vector<string_view> sounds;
+	// пока слово не кончилось
     while (!remaining.empty()) {
         if (remaining == "тся" || remaining == "ться") {
             sounds.push_back("ц");
             sounds.push_back("а");
             break;
         }
-
+		// определяем, сколько байтов занимает символ
         size_t bytes = first_char_bytes(remaining);
         string_view ch = remaining.substr(0, bytes);
+
         string_view vowel;
         if (ch == "я") vowel = "а";
         else if (ch == "ю") vowel = "у";
@@ -166,18 +172,21 @@ string to_phonetic(string_view word) {
         else if (ch == "е") vowel = "э";
 
         if (!vowel.empty()) {
+			// добавляем «й» в начале слова или после гласной, «ь» и «ъ»
             if (previous.empty() || previous == "ь" || previous == "ъ" || is_vowel(previous)) {
                 sounds.push_back("й");
             }
             sounds.push_back(vowel);
         } else if (ch != "ь" && ch != "ъ") {
+			// для и после -ж и -ш ставим ы
             if (ch == "и" && (previous == "ж" || previous == "ш")) ch = "ы";
             sounds.push_back(ch);
         }
         previous = ch;
+		// сдвигаем начало представления на одну букву вперёд
         remaining.remove_prefix(bytes);
     }
-
+	// оглушаем и озвончаем согласные в полученной записи
     assimilate_voicing(sounds);
     string result;
     result.reserve(lword.size());
@@ -216,10 +225,19 @@ size_t common_suffix_len(string_view a, string_view b) {
 //     true - строка заканчивается указанным окончанием
 //     false - окончание отличается или длиннее строки
 bool phonetic_ends_with(string_view text, string_view tail) {
-	// если длина слова меньше подстроки, то выход
-    if (text.size() < tail.size()) return false;
-	// если подстрока == переданному окончанию 
-    return text.substr(text.size() - tail.size()) == tail;
+    size_t text_size = text.size();
+    size_t tail_size = tail.size();
+    // окончание должно помещаться в строку
+    if (text_size < tail_size) {
+        return false;
+    }
+
+    // берём с конца строки столько байтов, сколько занимает окончание
+    size_t tail_start = text_size - tail_size;
+    string_view text_tail = text.substr(tail_start);
+    // сравниваем найденный хвост с искомым окончанием
+    bool matches = text_tail == tail;
+    return matches;
 }
 
 // Функция оценивает совпадение фонетических записей по общему суффиксу
@@ -233,26 +251,28 @@ double similarity(string_view phonetic_a, string_view phonetic_b) {
     if (phonetic_a.empty() || phonetic_b.empty()) {
         return 0.0;
     }
-
+    // считаем длины записей в символах, в min_c сохраняем меньшую длину
     size_t ca = count_chars(phonetic_a);
     size_t cb = count_chars(phonetic_b);
     size_t min_c = ca;
     if (cb < min_c) {
         min_c = cb;
     }
-    if (min_c == 0) {
-        return 0.0;
-    }
+    // проверяем знаменатель перед делением
+    if (min_c == 0) return 0.0;
+    // common - длина общего хвоста, res - его доля в более короткой записи
     size_t common = common_suffix_len(phonetic_a, phonetic_b);
     double res = static_cast<double>(common) / static_cast<double>(min_c);
+    // если короткая запись совпала целиком или общего хвоста нет, оценка уже готова
     if (res == 1.0 || common == 0) return res;
 
-    // Для кириллической рифмы нужен общий гласный перед возвратным
-    // хвостом: "ца" или "са" сами по себе не дают рифму.
+    // перед поиском гласной отбрасываем «ца» или «са» длиной в 4 байта
     string_view tail = phonetic_a;
     if (phonetic_ends_with(tail, "ца") || phonetic_ends_with(tail, "са")) tail.remove_suffix(4);
+    // флаги наличия гласной и русской согласной в проверяемой части хвоста
     bool shared_vowel = false;
     bool cyrillic_tail = false;
+    // remaining - число общих символов для проверки после отсечения «ца» или «са»
     size_t remaining = common;
     if (tail.size() != phonetic_a.size()) {
         if (remaining <= 2) return 0.0;
@@ -267,49 +287,12 @@ double similarity(string_view phonetic_a, string_view phonetic_b) {
     }
     if (cyrillic_tail && !shared_vowel) return 0.0;
 
-    // Совпадение только по продуктивному суффиксу и "ть" - слабый
-    // сигнал: у "рисовать" и "чувствовать" одинаковые хвосты на письме.
+    // снижаем оценку на 20% при совпадении только по «оват» или «эват»
     if (common == 4 && (phonetic_ends_with(phonetic_a, "оват") || phonetic_ends_with(phonetic_a, "эват"))) {
         res *= 0.8;
+        // для пары «рисовать» и «чувствовать» получаем (4 / 7) × 0,8 ≈ 0,46 < 0,5
     }
     return res;
-}
-
-
-// Функция ищет пару по словам и номерам предложений в готовом результате,
-// чтобы отсеять повторные пары независимо от порядка слов и номеров
-// Параметры:
-//     result - список ранее добавленных пар
-//     kn1 - меньший номер предложения в паре
-//     kn2 - больший номер предложения в паре
-//     kw1 - первое слово пары в порядке сравнения строк
-//     kw2 - второе слово пары в порядке сравнения строк
-// Возвращаемое значение:
-//     true - пара уже есть в списке
-//     false - совпадение отсутствует
-bool is_duplicate(const vector<VerbStruct>& result,
-					uint64_t kn1, uint64_t kn2,
-					const string& kw1, const string& kw2){
-	for (size_t k = 0; k < result.size(); ++k) {
-		uint64_t rn1 = result[k].num_verb1;
-		uint64_t rn2 = result[k].num_verb2;
-		if (rn1 > rn2) {
-			uint64_t t = rn1;
-			rn1 = rn2;
-			rn2 = t;
-		}
-		string rw1 = result[k].verb1;
-		string rw2 = result[k].verb2;
-		if (rw1 > rw2) {
-			string t = rw1;
-			rw1 = rw2;
-			rw2 = t;
-		}
-		if (rn1 == kn1 && rn2 == kn2 && rw1 == kw1 && rw2 == kw2) {
-			return true;
-		}
-	}
-	return false;
 }
 
 // Функция извлекает номер предложения из начала строки и отделяет его от текста
@@ -339,7 +322,7 @@ uint64_t extract_sentence_num(string_view& body) {
 		return 0;
 	}
 
-	// Если после цифр идёт буква, это не номер
+	// если после цифр идёт буква, это не номер
 	if (i < body.size()) {
 		unsigned char c = static_cast<unsigned char>(body[i]);
 		if (isalpha(c)) {
@@ -352,7 +335,7 @@ uint64_t extract_sentence_num(string_view& body) {
 		val = val * 10 + static_cast<uint64_t>(body[k] - '0');
 	}
 
-	// Пропускаем пунктуацию сразу после номера
+	// пропускаем пунктуацию сразу после номера
 	while (i < body.size()) {
 		char c = body[i];
 		if (c == '.' || c == ')' || c == ':' || c == ',' || c == '-') {
@@ -390,8 +373,7 @@ string stress_key(string word) {
 string stressed_tail(string_view word, size_t offset) {
     string_view tail = word.substr(offset);
     string phonetic = to_phonetic(tail);
-    // При обработке отдельного хвоста "е", "ё", "ю", "я" получают
-    // начальный "й". В рифме отсчёт начинается с самой гласной.
+    // убираем начальный "й", чтобы отсчёт начинался с ударной гласной
     if (phonetic.find("й") == 0) phonetic.erase(0, 2);
     if (offset >= 2 && tail.substr(0, 2) == "и") {
         string_view previous = word.substr(offset - 2, 2);
@@ -435,7 +417,7 @@ unordered_map<string, string> load_verb_stress() {
     return tails;
 }
 
-// Функция подготавливает словоформу для сравнения рифм
+// Функция подготавливает слово для определения рифмы
 // по фонетической записи, положению ударения и мягкости конечного т
 // Параметры:
 //     word - входная словоформа в UTF-8
@@ -450,8 +432,9 @@ RhymeWord prepare_rhyme_word(string_view word) {
     result.soft_final_t = phonetic_ends_with(lower, "ть") || phonetic_ends_with(lower, "дь");
 
     size_t vowels = 0;
+	// позиция последней гласной, только для слова с одной гласной
     size_t last_vowel = 0;
-    size_t yo = string::npos;
+    size_t yo = string::npos; // пока ни одной ё не встретили
     for (size_t pos = 0; pos < lower.size();) {
         string_view remaining(lower.data() + pos, lower.size() - pos);
         size_t bytes = first_char_bytes(remaining);
@@ -474,12 +457,14 @@ RhymeWord prepare_rhyme_word(string_view word) {
     } else if (vowels == 1) {
         result.stressed_tail = stressed_tail(lower, last_vowel);
     } else if (vowels > 1) {
+		// загружаем словарь ударений при первом обращении
         static const unordered_map<string, string> tails = load_verb_stress();
         auto entry = tails.find(lower);
+		// если нашли слово, берём из словаря хвост от ударной гласной
         if (entry != tails.end()) result.stressed_tail = entry->second;
     }
     return result;
-}
+}	
 
 // Функция сравнивает подготовленные словоформы с учётом ударения и мягкости
 // конечного т, чтобы оценить рифму
@@ -492,87 +477,27 @@ RhymeWord prepare_rhyme_word(string_view word) {
 //     1 - известные ударные хвосты совпадают при одинаковой мягкости
 //     оценка по общему суффиксу в остальных случаях
 double compare_rhyme_words(const RhymeWord& w1, const RhymeWord& w2) {
-    if (w1.soft_final_t != w2.soft_final_t &&
+    // проверяем, различается ли мягкость общего конечного «т»
+	if (w1.soft_final_t != w2.soft_final_t &&
         phonetic_ends_with(w1.phonetic, "т") && phonetic_ends_with(w2.phonetic, "т")) {
         return 0.0;
     }
+	// есть ли ударный хвост у обоих слов
     if (!w1.stressed_tail.empty() && !w2.stressed_tail.empty()) {
+		// если есть, то проверяем их совпадения
         if (w1.stressed_tail == w2.stressed_tail) return 1.0;
         return 0.0;
     }
-    // Если ударение известно у одного слова, совпадение должно начинаться
-    // не позже его ударной гласной.
+    // если ударение известно у одного слова, совпадение должно начинаться
+    // не позже его ударной гласной
     if (!w1.stressed_tail.empty() && !phonetic_ends_with(w2.phonetic, w1.stressed_tail)) {
         return 0.0;
     }
     if (!w2.stressed_tail.empty() && !phonetic_ends_with(w1.phonetic, w2.stressed_tail)) {
         return 0.0;
     }
+	// оцениваем сходство по общему фонетическому хвосту
     return similarity(w1.phonetic, w2.phonetic);
-}
-
-// Функция подготавливает два глагола и оценивает их рифму по звучанию и ударению
-// Параметры:
-//     w1 - данные первого глагола
-//     w2 - данные второго глагола
-// Возвращаемое значение:
-//     коэффициент рифмы от 0 до 1
-double rhyme_similarity(const VerbInfo& w1, const VerbInfo& w2) {
-    RhymeWord p1 = prepare_rhyme_word(w1.verb);
-    RhymeWord p2 = prepare_rhyme_word(w2.verb);
-    return compare_rhyme_words(p1, p2);
-}
-
-// Функция проверяет, проходит ли пара глаголов порог рифмы по коэффициенту сходства
-// Параметры:
-//     w1 - данные первого глагола
-//     w2 - данные второго глагола
-//     min_similarity - минимальная оценка рифмы
-// Возвращаемое значение:
-//     true - оценка равна порогу или выше
-//     false - оценка ниже порога
-bool is_rhyme(const VerbInfo& w1, const VerbInfo& w2,
-				double min_similarity)
-{
-	double sim = rhyme_similarity(w1, w2);
-	if (sim >= min_similarity) {
-		return true;
-	}
-	return false;
-}
-
-
-
-// Функция считает совпадающие символы с начала двух строк до первого различия,
-// чтобы определить длину общего начала
-// Параметры:
-//     a - первая строка в UTF-8
-//     b - вторая строка в UTF-8
-// Возвращаемое значение:
-//     длина общего начала в символах
-size_t common_prefix_len(string_view a, string_view b) {
-    size_t count = 0;
-    size_t i = 0;
-    while (i < a.size() && i < b.size()) {
-        unsigned char c = static_cast<unsigned char>(a[i]);
-        size_t len = 1; // сколько байт занимает символ, судя по первому байту
-        if ((c & 0xE0) == 0xC0) {
-            len = 2;
-        } else if ((c & 0xF0) == 0xE0) {
-            len = 3;
-        } else if ((c & 0xF8) == 0xF0) {
-            len = 4;
-        }
-        if (i + len > a.size() || i + len > b.size()) {
-            break;
-        }
-        if (a.substr(i, len) != b.substr(i, len)) {
-            break;
-        }
-        ++count;
-        i = i + len; // i растет на каждом шаге, цикл конечный
-    }
-    return count;
 }
 
 // Функция собирает глаголы из всех предложений по порогу веса и сохраняет номера,
@@ -585,96 +510,26 @@ size_t common_prefix_len(string_view a, string_view b) {
 vector<VerbInfo> collect_verbs(const vector<string>& sentences,
                                uint8_t min_verb_score) {
     vector<VerbInfo> all_verbs;
+	// идем по всем строкам переданного текста
     for (size_t i = 0; i < sentences.size(); ++i) {
         string_view body = sentences[i];
+		// отделяем номер предложения от текста
         uint64_t num = extract_sentence_num(body);
-        string body_str(body);
+        string body_str(body); // передаем в строку для обработки
         if (body_str.empty()) {
             continue;
         }
 
+		// конструктор разбивает предложение на слова, приводит к нижнему
+		// регистру и сохраняет это внутри объекта
         IdentVerbs iv(body_str);
+		// получаем слова, которые прошли порог - определены как глаголы
         vector<VerbInfo> verbs = iv.ident_verbs(min_verb_score);
-        for (size_t k = 0; k < verbs.size(); ++k) {
+        // каждому глаголу присваиваем номер предложения
+		for (size_t k = 0; k < verbs.size(); ++k) {
             verbs[k].num = num;
             all_verbs.push_back(verbs[k]);
         }
     }
     return all_verbs;
-}
-
-// Функция ищет рифмы между вхождениями глаголов в предложениях, сравнивая
-// их фонетические записи и отбрасывая повторы
-// Параметры:
-//     sentences - строки пронумерованных предложений
-//     min_verb_score - минимальный вес для распознавания глагола
-//     min_similarity - минимальная оценка рифмы
-// Возвращаемое значение:
-//     список пар с номерами предложений без повторов пары слов и номеров
-vector<VerbStruct> find_rhymes(
-    const vector<string>& sentences,
-    uint8_t min_verb_score,
-    double min_similarity)
-{
-    vector<VerbStruct> result;
-    if (sentences.empty()) {
-        return result;
-    }
-
-    // Собираем все глаголы из всех предложений
-    vector<VerbInfo> all_verbs = collect_verbs(sentences, min_verb_score);
-
-    if (all_verbs.size() < 2) {
-        return result;
-    }
-
-    // Кэшируем фонетические формы, чтобы не считать их повторно
-    vector<RhymeWord> phon(all_verbs.size());
-    for (size_t i = 0; i < all_verbs.size(); ++i) {
-        phon[i] = prepare_rhyme_word(all_verbs[i].verb);
-    }
-
-    // Перебираем пары (i < j) и добавляем без дублей
-    for (size_t i = 0; i < all_verbs.size(); ++i) {
-        for (size_t j = i + 1; j < all_verbs.size(); ++j) {
-            double sim = compare_rhyme_words(phon[i], phon[j]);
-            if (sim < min_similarity) {
-                continue;
-            }
-
-            uint64_t n1 = all_verbs[i].num;
-            uint64_t n2 = all_verbs[j].num;
-            string w1 = all_verbs[i].verb;
-            string w2 = all_verbs[j].verb;
-
-            // Нормализованный ключ для проверки дубля
-            uint64_t kn1 = n1;
-            uint64_t kn2 = n2;
-            if (kn1 > kn2) {
-                uint64_t t = kn1;
-                kn1 = kn2;
-                kn2 = t;
-            }
-            string kw1 = w1;
-            string kw2 = w2;
-            if (kw1 > kw2) {
-                string t = kw1;
-                kw1 = kw2;
-                kw2 = t;
-            }
-
-            bool dup = is_duplicate(result, kn1, kn2, kw1, kw2);
-            if (dup) {
-                continue;
-            }
-
-            VerbStruct vs;
-            vs.verb1 = w1;
-            vs.verb2 = w2;
-            vs.num_verb1 = n1;
-            vs.num_verb2 = n2;
-            result.push_back(vs);
-        }
-    }
-    return result;
 }

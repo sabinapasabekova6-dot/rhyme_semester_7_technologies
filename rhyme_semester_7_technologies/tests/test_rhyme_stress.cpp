@@ -67,7 +67,7 @@ TEST(RhymeStress, UsesHardConsonantBeforeStressedI) {
     EXPECT_DOUBLE_EQ(compare_rhyme_words(first, second), 0.0);
 }
 
-TEST(RhymeStress, ChecksStressedTailInBothSearchPaths) {
+TEST(RhymeStress, ChecksStressedTailInStats) {
     RhymeWord first = prepare_rhyme_word("возражала");
     RhymeWord second = prepare_rhyme_word("провожала");
     RhymeWord third = prepare_rhyme_word("поняла");
@@ -81,14 +81,12 @@ TEST(RhymeStress, ChecksStressedTailInBothSearchPaths) {
                                 "3) Поняла.", "4) Вспоминала."};
     vector<VerbInfo> verbs = collect_verbs(sentences, min_verb_score);
     ASSERT_EQ(verbs.size(), 4u);
-    vector<VerbStruct> pairs = find_rhymes(sentences, min_verb_score, min_rhyme_score);
     vector<RhymeStats> stats = buildRhymeStats(verbs, min_rhyme_score);
-    ASSERT_EQ(pairs.size(), 3u);
-    ASSERT_EQ(stats.size(), pairs.size());
-    EXPECT_EQ(pairs[0].verb1, "возражала");
-    EXPECT_EQ(pairs[0].verb2, "провожала");
+    ASSERT_EQ(stats.size(), 3u);
     EXPECT_EQ(stats[0].verb1, "возражала");
     EXPECT_EQ(stats[0].verb2, "вспоминала");
+    EXPECT_EQ(stats[1].verb1, "возражала");
+    EXPECT_EQ(stats[1].verb2, "провожала");
 }
 
 // Сохраняем нумерацию строк, как в rhyme_preview.

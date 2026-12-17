@@ -29,7 +29,10 @@ bool outputExists(const string& path) {
 //     path - путь к входному файлу с текстом
 void analyzeFile(const string& path) {
     const string numberedPath = buildNumberedSentencesFileName(path);
-    const string outputPath = std::filesystem::path(path).replace_extension().string() + "_result_file.txt";
+    std::filesystem::path result_path(path); // создаем объект файлового пути из переданного названия 
+	result_path.replace_extension(); // убираем расширение файла
+	// преобразуем обратно в строку и добавляем соответствующее окончание
+	const string outputPath = result_path.string() + "_result_file.txt"; 
     if (outputExists(numberedPath) || outputExists(outputPath)) {
         cout << "Для этого текста уже есть выходные файлы.\n"
                 "Перезаписать файлы? [y/n]: ";
@@ -45,9 +48,10 @@ void analyzeFile(const string& path) {
     vector<RhymeStats> stats;
     if (sentences.empty()) {
         cout << "Не удалось прочитать предложения для анализа.\n";
-        // не выходим - ниже создадим пустой файл статистики
-    } else {
-        vector<VerbInfo> verbs = collect_verbs(sentences, MIN_VERB_SCORE);
+			// не выходим - ниже создадим пустой файл статистики
+		} else {
+			// собираем глаголы по предложениям нумерованного текста с порогом в MIN_VERB_SCORE
+			vector<VerbInfo> verbs = collect_verbs(sentences, MIN_VERB_SCORE);
 
         if (!verbs.empty()) {
             stats = buildRhymeStats(verbs, MIN_SIMILARITY);
@@ -70,14 +74,11 @@ void analyzeFile(const string& path) {
 //     0 - штатное завершение программы
 //     1 - не загружены основные таблицы окончаний
 int main() {
-#ifdef _WIN32
-    // Включаем UTF-8 для ввода и вывода в консоли Windows.
+#ifdef _WIN32 // если макрос определен настраиваем консоль
+    // включаем UTF-8 для ввода и вывода в консоли Windows.
     SetConsoleCP(CP_UTF8);
     SetConsoleOutputCP(CP_UTF8);
 #endif
-    // setlocale не трогаем - оставляем "C", чтобы isalpha/isspace
-    // работали только с ASCII, а UTF-8-байты >= 128 они не трогали
-
     cout << "Анализ рифмующихся глаголов\n\n";
     const MorphRules& rules = MorphRules::instance();
     if (rules.endingsInfinitive.empty() && rules.endingsPast.empty() && rules.endingsPresent.empty()) {

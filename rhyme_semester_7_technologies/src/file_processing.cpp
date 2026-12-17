@@ -24,7 +24,7 @@ string requestValidInputFile() {
         ifstream file(filename.c_str(), ios::binary);
         if (!file.is_open()) {
             cout << "Ошибка: не удалось открыть файл \"" << filename
-                << "\". Проверьте названиe и попробуйте снова.\n\n";
+                << "\". Проверьте название и попробуйте снова.\n\n";
             continue;
         }
 
@@ -87,7 +87,7 @@ bool isLetterChar(char ch) {
     // 1) ASCII-буквы: A-Z, a-z
     if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) return true;
 
-    // 2) UTF-8 continuation byte — вторая половина русской буквы в UTF-8
+    // 2) UTF-8 continuation byte - вторая половина русской буквы в UTF-8
     if (c >= 0x80 && c <= 0xBF) return true;
 
     // 3) CP1251: А-Я (0xC0..0xDF), а-я (0xE0..0xFF), Ё (0xA8), ё (0xB8)
@@ -181,14 +181,11 @@ void writeNumberedSentences(const string& inputFileName) {
         cout << "Ошибка: не удалось создать файл \"" << outputFileName << "\".\n";
         return;
     }
-
     outputFile << "Пронумерованные предложения:\n\n";
 
     // currentSentence - буфер, в который мы постепенно собираем буквы текущего предложения, пока не найдём его конец
     string currentSentence = "";
-
     int sentenceNumber = 0; //  счётчик уже найденных и напечатанных предложений
-
     // textLength - длина всего текста в байтах (чтобы не вызывать text.size() на каждом шаге)
     int textLength = (int)text.size();
 
@@ -230,7 +227,7 @@ void writeNumberedSentences(const string& inputFileName) {
                 i = i + 1;
                 currentSentence += text[i];
             }
-			// предложение закончиллось  пишем его в файл 
+			// предложение закончилось  пишем его в файл 
             flushSentence(outputFile, currentSentence, sentenceNumber);
             continue;
         }
@@ -260,9 +257,7 @@ void writeNumberedSentences(const string& inputFileName) {
     // если после последнего символа текста в буфере что-то осталось
     // (текст закончился не точкой/!/?) - тоже записываем это как предложение
     flushSentence(outputFile, currentSentence, sentenceNumber);
-
     outputFile.close();
-
     cout << "Файл нумерованных предложений \"" << outputFileName << "\" создан.\n";
 }
 
@@ -287,7 +282,7 @@ vector<string> readNumberedSentences(const string& filename) {
         // пустые строки пропускаем
         if (line.empty()) continue;
 
-        // первая непустая строка — заголовок, её пропускаем один раз
+        // первая непустая строка - заголовок, её пропускаем один раз
         if (!headerSkipped) {
             headerSkipped = true;
             continue;

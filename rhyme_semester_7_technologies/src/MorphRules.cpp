@@ -51,13 +51,13 @@ bool parse_score(string_view s, uint8_t& out) {
 //     true - файл открылся и хотя бы одно правило разобрано
 //     false - файл не открылся или правил не найдено
 bool read_scored_sections(const string& path, map<string, vector<MorphemeRule>>& out) {
-    ifstream f(path); // открываем файл на чтение
+    ifstream f(path);
     if (!f) {
         printf("Не удалось открыть файл: %s\n", path.c_str());
-        return false; // не открылся
+        return false;
     }
 
-    bool any = false; // был ли хотя бы один валидный правило
+    bool any = false; // прочитано ли хотя бы одно правило
     string line; // буфер под строку
     vector<MorphemeRule>* target = nullptr; // указатель на текущую секцию
 
@@ -67,17 +67,17 @@ bool read_scored_sections(const string& path, map<string, vector<MorphemeRule>>&
 
         if (sv.front() == '[') { // встретили начало новой секции
             string_view::size_type rb = sv.find(']');
-            if (rb == string_view::npos) continue; // нет ']' - битая строка
+            if (rb == string_view::npos) continue; // нет ']' - некорректная строка
             // имя секции = содержимое между '[' и ']'
             target = &out[string(sv.substr(1, rb - 1))];
             continue;
         }
 
-        if (target == nullptr) continue; // правило до первой секции — игнор
+        if (target == nullptr) continue; // правило до первой секции - игнорируем
 
         // строка правила имеет вид "морфема вес"
         string_view::size_type sp = sv.find_first_of(" \t");
-        if (sp == string_view::npos) continue; // нет разделителя — пропуск
+        if (sp == string_view::npos) continue; // нет разделителя - пропуск
 
         uint8_t score = 0; // сюда кладём вес
         if (!parse_score(trim(sv.substr(sp + 1)), score)) continue; // вес не разобран
@@ -103,20 +103,20 @@ bool read_word_sections(const string& path, map<string, vector<string>>& out) {
     ifstream f(path); // открываем на чтение
     if (!f) {
         printf("Не удалось открыть файл: %s\n", path.c_str());
-        return false; // не открылся
-    } // не открылся
+        return false;
+    }
 
-    bool any = false; // признак того что что-то прочитали
-    string line; // буфер под строку
+    bool any = false;
+    string line;
     vector<string>* target = nullptr; // текущая секция
 
-    while (getline(f, line)) { // построчно
-        string_view sv = trim(line); // чистим строку
+    while (getline(f, line)) { 
+        string_view sv = trim(line);
         if (sv.empty() || sv.front() == '#') continue; // пусто/комментарий
 
         if (sv.front() == '[') { // начало секции
             string_view::size_type rb = sv.find(']');
-            if (rb == string_view::npos) continue; // битая строка
+            if (rb == string_view::npos) continue; // некорректная строка
             target = &out[string(sv.substr(1, rb - 1))]; // выбираем секцию
             continue;
         }
@@ -139,25 +139,23 @@ bool read_word_sections(const string& path, map<string, vector<string>>& out) {
 //     true - файл открылся и прочитано хотя бы одно слово
 //     false - иначе
 bool read_word_list(const string& path, vector<string>& out) {
-    ifstream f(path); // открываем на чтение
+    ifstream f(path);
     if (!f){
         printf("Не удалось открыть файл: %s\n", path.c_str());
-        return false; // не открылся
+        return false;
     }
-
     bool any = false;
-    string line; // буфер строки
-
-    while (getline(f, line)) { // построчно
-        string_view sv = trim(line); // чистим строку
-        if (sv.empty() || sv.front() == '#') continue; // пусто или комментарий
-        out.push_back(string(sv)); // сохраняем слово
-        any = true; // отметили прочитанное
+    string line;
+    while (getline(f, line)) {
+        string_view sv = trim(line);
+        if (sv.empty() || sv.front() == '#') continue;
+        out.push_back(string(sv));
+        any = true;
     }
     return any;
 }
 
-// Функция читает пять файлов .txt из lib/ и раскладывает содержимое
+// Функция читает четыре файла .txt из lib/ и раскладывает содержимое
 // по полям структуры для распознавания глаголов
 // Возвращаемое значение:
 //     true - загружено хотя бы одно правило с весом, исключение
@@ -167,11 +165,11 @@ bool MorphRules::load_from_lib() {
     bool any = false; // флаг - прочитан хотя бы один файл
 
     // endings.txt
-    map<string, vector<MorphemeRule>> sections; // карта секция => правила
+    map<string, vector<MorphemeRule>> sections; // ключ - секция из файла => правила
     if (read_scored_sections("lib/endings.txt", sections)) {
         map<string, vector<MorphemeRule>>::iterator it; // явный итератор
 
-        // для каждой секции - найти её в карте и переложить в нужное поле
+        // для каждой секции - найти её и переложить в нужное поле
         it = sections.find("infinitive");
         if (it != sections.end() && !it->second.empty())
             endingsInfinitive = move(it->second);
@@ -191,30 +189,12 @@ bool MorphRules::load_from_lib() {
         it = sections.find("imperative");
         if (it != sections.end() && !it->second.empty())
             endingsImperative = move(it->second);
-
         any = true; // хотя бы один файл был прочитан
     }
-    sections.clear(); // освобождаем карту под следующий файл
 
-    // suffixes.txt
-    if (read_scored_sections("lib/suffixes.txt", sections)) {
-        map<string, vector<MorphemeRule>>::iterator it = sections.find("verbal");
-        if (it != sections.end() && !it->second.empty())
-            suffixesVerbal = move(it->second);
-        any = true;
-    }
-    sections.clear();
-
-    // participles.txt
-    map<string, vector<string>> wordSections; // карта "секция и слова"
-    if (read_word_sections("lib/endings.txt", wordSections)) {
-        formsInfinitive = move(wordSections["form_infinitive"]);
-        formsPast = move(wordSections["form_past"]);
-        formsPresent = move(wordSections["form_present"]);
-        formsImperative = move(wordSections["form_imperative"]);
-    }
-    wordSections.clear();
-    if (read_word_sections("lib/participles.txt", wordSections)) {
+    // part_and_ger.txt
+    map<string, vector<string>> wordSections; // map "секция и слова"
+    if (read_word_sections("lib/part_and_ger.txt", wordSections)) {
         map<string, vector<string>>::iterator it;
 
         it = wordSections.find("gerund");
@@ -227,7 +207,6 @@ bool MorphRules::load_from_lib() {
 
         any = true;
     }
-    wordSections.clear();
 
     // простые списки
     if (read_word_list("lib/nominal_suffixes.txt", suffixesNominal)) 

@@ -2,7 +2,6 @@
 #include <string>
 #include <fstream>
 #include <iostream>
-#include <cstdint>
 #include <vector>
 #include <map>
 #include "IdentVerbs.h"
@@ -75,22 +74,9 @@ vector<string> readNumberedSentences(const string& filename);
 
 // СТРУКТУРЫ ДАННЫХ
 
-#ifndef VERBSTRUCT_DEFINED
-#define VERBSTRUCT_DEFINED
-
-// структура которую заполняет серега
-struct VerbStruct {
-    string verb1;          // глагол1 
-    string verb2;          // глагол2
-    // а вместе глагол1 и глагол2 образуют рифму!
-    uint64_t num_verb1;    // номер предложения где нашли глагол1 
-    uint64_t num_verb2;    // номер предложения где нашли глагол2
-};
-#endif
 // промежуточная структура для того чтобы собрать все предложения в которых есть произвольный глагол 
 struct WordGlobalStats {
     string word;           // произвольный глагол
-    string stem;           // основа глагола (нужна, чтобы отличать однокоренные слова)
     int totalCount;        // сколько раз глагол встретился в тексте
     vector<int> sentences; // номера предложений: по одному номеру на каждое вхождение
 };
@@ -133,10 +119,9 @@ bool isLessAlpha(const string& a, const string& b);
 //     globalStats - таблица уникальных слов, пополняется при первом вхождении
 //     indexOfWord - индекс для быстрого поиска слова в таблице, пополняется вместе с ней
 //     word - глагол
-//     stem - его основа
 //     sentenceNum - номер предложения, где слово встретилось
 void addWordToGlobalStats(vector<WordGlobalStats>& globalStats, map<string, int>& indexOfWord,
-                          const string& word, const string& stem, int sentenceNum);
+                          const string& word, int sentenceNum);
 
 // Функция сортирует вектор целых чисел по возрастанию пузырьковым методом,
 // чтобы вывести номера предложений по порядку

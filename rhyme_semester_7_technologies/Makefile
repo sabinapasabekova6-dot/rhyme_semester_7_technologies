@@ -64,7 +64,7 @@ $(TEST_RHYMES): $(OBJ_RHYMES) $(OBJ_VERB) tests/test_rhymes.cpp
 $(TEST_PRECISION): $(OBJ_RHYMES) $(OBJ_VERB) tests/test_rhymes_precision.cpp
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)
 
-$(TEST_COMPLEX): $(OBJ_RHYMES) $(OBJ_VERB) tests/test_rhymes_complex.cpp
+$(TEST_COMPLEX): $(OBJ_RESULT) tests/test_rhymes_complex.cpp
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)
 
 $(TEST_VERBS): $(OBJ_VERB) tests/test_identverbs.cpp
@@ -81,9 +81,6 @@ $(TEST_STRESS): $(OBJ_RESULT) tests/test_rhyme_stress.cpp
 	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
 -include $(OBJ_APP:.o=.d)
-
-stress_candidates.exe: lib/stress_candidates.cpp $(OBJ_VERB)
-	$(CXX) $(CXXFLAGS) $^ -o $@
 
 # Собрать и запустить все тесты
 test: $(ALL_TESTS)
@@ -132,7 +129,7 @@ run_rhyme_stress: $(TEST_STRESS)
 # ============================================================
 
 clean:
-	rm -f $(ALL_TESTS) stress_candidates.exe $(APP_OUT) $(APP_EXE) $(OBJ_APP) $(OBJ_APP:.o=.d)
+	rm -f $(ALL_TESTS) $(APP_OUT) $(APP_EXE) $(OBJ_APP) $(OBJ_APP:.o=.d)
 
 help:
 	@echo "Доступные цели:"

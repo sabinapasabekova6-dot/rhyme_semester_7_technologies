@@ -9,8 +9,8 @@
 // ---- 1. Доступны ли файлы из текущей рабочей директории ----
 TEST(Diagnostic, FilesOpenableFromCwd) {
     const char* files[] = {
-        "lib/endings.txt", "lib/suffixes.txt",
-        "lib/participles.txt", "lib/nominal_suffixes.txt",
+        "lib/endings.txt", "lib/part_and_ger.txt",
+        "lib/nominal_suffixes.txt",
         "lib/blacklist.txt",
     };
     for (const char* p : files) {
@@ -22,7 +22,7 @@ TEST(Diagnostic, FilesOpenableFromCwd) {
 
 // ---- 2. Байты файлов: UTF-8? BOM? CJK-мусор? ----
 TEST(Diagnostic, RawFileBytesLookLikeUtf8) {
-    const char* files[] = { "lib/endings.txt", "lib/suffixes.txt" };
+    const char* files[] = { "lib/endings.txt", "lib/part_and_ger.txt" };
     for (const char* p : files) {
         std::ifstream f(p, std::ios::binary);
         if (!f) { ADD_FAILURE() << "cannot open " << p; continue; }
@@ -59,7 +59,6 @@ TEST(Diagnostic, LoadedTablesNonEmpty) {
         {"endingsPast",        r.endingsPast.size()},
         {"endingsPresent",     r.endingsPresent.size()},
         {"endingsImperative",  r.endingsImperative.size()},
-        {"suffixesVerbal",     r.suffixesVerbal.size()},
         {"suffixesNominal",    r.suffixesNominal.size()},
         {"blacklist",          r.blacklist.size()},
         {"gerundSuffixes",     r.gerundSuffixes.size()},

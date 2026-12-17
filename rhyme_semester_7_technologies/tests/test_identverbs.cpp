@@ -40,10 +40,8 @@ void run_and_report(const std::string& title,
             }
         }
     }
-	// сколько из тех что определены как глаголы, реально глаголов?
+	// считаем долю верно распознанных глаголов среди найденных слов
     const double precision = (rd.tp + rd.fp) ? double(rd.tp) / (rd.tp + rd.fp) : 0.0;
-	// сколько из тех глаголов что в тексте, найдено?
-    // const double recall = (rd.tp + rd.fn) ? double(rd.tp) / (rd.tp + rd.fn) : 0.0;
 
     std::cout << "\n===== " << title << " =====\n";
     std::cout << "Порог: " << int(threshold) << "   Предложений: " << cases.size() << "\n\n";
@@ -73,7 +71,6 @@ void run_and_report(const std::string& title,
     std::cout << "FP (нашёл не глагол)  = " << rd.fp << "\n";
     std::cout << "FN (пропустил глагол) = " << rd.fn << "\n";
     std::cout << "Точность (precision)  = " << std::fixed << std::setprecision(3) << precision << "\n";
-    // std::cout << "Полнота (recall)      = " << std::fixed << std::setprecision(3) << recall << "\n";
     std::cout << "Порог                 = " << int(threshold) << "\n";
     std::cout << "=====================================\n";
 }
@@ -81,84 +78,70 @@ void run_and_report(const std::string& title,
 // проверка корректности парсинга
 
 TEST(Parse, SimpleSentence) {
-    IdentVerbs iv("Жил да был черный кот за углом.");
-    ASSERT_EQ(iv.words().size(), 7u);
-    EXPECT_EQ(iv.words()[0], "жил");
-    EXPECT_EQ(iv.words()[6], "углом");
+    IdentVerbs sentence("Он читал и писал.");
+    vector<VerbInfo> verbs = sentence.ident_verbs();
+    ASSERT_EQ(verbs.size(), 2u);
+    EXPECT_EQ(verbs[0].verb, "читал");
+    EXPECT_EQ(verbs[1].verb, "писал");
 }
 
 TEST(Parse, PunctuationAttached) {
-    IdentVerbs iv("И кота ненавидел: весь дом (кто-то)!");
-    ASSERT_EQ(iv.words().size(), 6u);
-    EXPECT_EQ(iv.words()[5], "кто-то");
+    IdentVerbs sentence("Читал,писал!");
+    vector<VerbInfo> verbs = sentence.ident_verbs();
+    ASSERT_EQ(verbs.size(), 2u);
+    EXPECT_EQ(verbs[0].verb, "читал");
+    EXPECT_EQ(verbs[1].verb, "писал");
 }
 
 TEST(Parse, ApostropheInsideWord) {
-    IdentVerbs iv("Д'Артаньян и кто-то ещё");
-    ASSERT_EQ(iv.words().size(), 4u);
-    EXPECT_EQ(iv.words()[0], "д'артаньян");
-    EXPECT_EQ(iv.words()[1], "и");
-    EXPECT_EQ(iv.words()[2], "кто-то");
-    EXPECT_EQ(iv.words()[3], "ещё");
+    IdentVerbs sentence("читал'писал");
+    EXPECT_TRUE(sentence.ident_verbs().empty());
 }
 
 TEST(Parse, DashBetweenWords) {
-    IdentVerbs iv("Печь пироги - это печь нужна.");
-    ASSERT_EQ(iv.words().size(), 5u);
-    EXPECT_EQ(iv.words()[0], "печь");
-    EXPECT_EQ(iv.words()[1], "пироги");
-    EXPECT_EQ(iv.words()[2], "это");
+    IdentVerbs sentence("Читал - мечтал.");
+    vector<VerbInfo> verbs = sentence.ident_verbs();
+    ASSERT_EQ(verbs.size(), 2u);
+    EXPECT_EQ(verbs[0].verb, "читал");
+    EXPECT_EQ(verbs[1].verb, "мечтал");
 }
 
 TEST(Parse, LotsOfSpacesAndDots) {
-    IdentVerbs iv("1)  ...тут многоточие...  и   пробелы  ");
-    ASSERT_EQ(iv.words().size(), 5u);
-	EXPECT_EQ(iv.words()[0], "1");
-    EXPECT_EQ(iv.words()[1], "тут");
-    EXPECT_EQ(iv.words()[2], "многоточие");
-    EXPECT_EQ(iv.words()[3], "и");
-    EXPECT_EQ(iv.words()[4], "пробелы");
+    IdentVerbs sentence("1)  ...читал... и  мечтал");
+    vector<VerbInfo> verbs = sentence.ident_verbs();
+    ASSERT_EQ(verbs.size(), 2u);
+    EXPECT_EQ(verbs[0].verb, "читал");
+    EXPECT_EQ(verbs[1].verb, "мечтал");
 }
 
 TEST(Parse, EmptyString) {
-    IdentVerbs iv("");
-    EXPECT_TRUE(iv.words().empty());
+    IdentVerbs sentence("");
+    EXPECT_TRUE(sentence.ident_verbs().empty());
 }
 
 TEST(Parse, OnlySeparators) {
-    IdentVerbs iv("   !!!   ???   ");
-    EXPECT_TRUE(iv.words().empty());
+    IdentVerbs sentence("   !!! ...   ");
+    EXPECT_TRUE(sentence.ident_verbs().empty());
 }
 
-// проверка корректности нормализации
-
 TEST(Normalize, Latin) {
-    IdentVerbs iv("Hello, world!?");
-    ASSERT_EQ(iv.words().size(), 2u);
-    EXPECT_EQ(iv.words()[0], "hello");
-    EXPECT_EQ(iv.words()[1], "world");
+    VerbInfo info = IdentVerbs::analysis_word("Hello");
+    EXPECT_EQ(info.verb, "hello");
 }
 
 TEST(Normalize, CyrillicUpperToLower) {
-    IdentVerbs iv("ПРИВЕТ Мир");
-    ASSERT_EQ(iv.words().size(), 2u);
-    EXPECT_EQ(iv.words()[0], "привет");
-    EXPECT_EQ(iv.words()[1], "мир");
+    VerbInfo info = IdentVerbs::analysis_word("ПРИВЕТ");
+    EXPECT_EQ(info.verb, "привет");
 }
 
 TEST(Normalize, YoLetter) {
-    IdentVerbs iv("ЁЖИК ёжик Ёлка");
-    ASSERT_EQ(iv.words().size(), 3u);
-    EXPECT_EQ(iv.words()[0], "ёжик");
-    EXPECT_EQ(iv.words()[1], "ёжик");
-    EXPECT_EQ(iv.words()[2], "ёлка");
+    VerbInfo info = IdentVerbs::analysis_word("ЁЖИК");
+    EXPECT_EQ(info.verb, "ёжик");
 }
 
 TEST(Normalize, MixedCase) {
-    IdentVerbs iv("СтЕкЛо СТЕКЛО");
-    ASSERT_EQ(iv.words().size(), 2u);
-    EXPECT_EQ(iv.words()[0], "стекло");
-    EXPECT_EQ(iv.words()[1], "стекло");
+    VerbInfo info = IdentVerbs::analysis_word("СТеКЛо");
+    EXPECT_EQ(info.verb, "стекло");
 }
 
 // ================= analysis_word: точечные проверки =================
@@ -171,49 +154,42 @@ TEST(AnalysisWord, FilterEnglish) {
 
 TEST(AnalysisWord, FilterTooShort) {
     auto info = IdentVerbs::analysis_word("он");
-    // 2 буквы = 4 байта, но окончания нет → не глагол
+    // две буквы занимают четыре байта, но глагольного окончания нет
     EXPECT_LT(info.score, 50);
 }
 
 TEST(AnalysisWord, Infinitive) {
     auto info = IdentVerbs::analysis_word("читать");
     EXPECT_GE(info.score, 80);
-    EXPECT_EQ(info.ending, "ать");
-    // "читать" = 12 байт, "ать" = 6 байт → stem = "чит"
-    EXPECT_EQ(info.stem, "чит");
 }
 
 TEST(AnalysisWord, InfinitiveReflexive) {
     auto info = IdentVerbs::analysis_word("мыться");
+    // знак инфинитива «ть» перед постфиксом «ся»
     EXPECT_GE(info.score, 90);
-    // Знак инфинитива «ть» перед постфиксом «ся».
-    EXPECT_EQ(info.ending, "ться");
 }
 
 TEST(AnalysisWord, PastReflexive) {
     auto info = IdentVerbs::analysis_word("мылся");
-    // Суффикс прошедшего времени «л» перед постфиксом «ся».
+    // суффикс прошедшего времени «л» перед постфиксом «ся»
     EXPECT_GE(info.score, 80);
-    EXPECT_EQ(info.ending, "лся");
 }
 
 TEST(AnalysisWord, Present) {
     auto info = IdentVerbs::analysis_word("читаешь");
     EXPECT_GE(info.score, 60);
-    EXPECT_EQ(info.ending, "ешь");
 }
 
 TEST(IdentVerbsContext, RejectsCaseFormsAfterPrepositions) {
     IdentVerbs sentence("С\u00A0корнем выдернем дерево. Над уровнем моря пролетим "
                         "до начала дождя. В чем дело? Дёрнем верёвку, надо спешить.");
-    vector<VerbInfo> all_words = sentence.analysis_all_words();
-    std::set<std::string> rejected;
-    for (const VerbInfo& word : all_words) {
-        if (word.score == 0) rejected.insert(word.verb);
+    std::set<std::string> words_with_positive_score;
+    for (const VerbInfo& word : sentence.ident_verbs(1)) {
+        words_with_positive_score.insert(word.verb);
     }
-    EXPECT_EQ(rejected.count("корнем"), 1u);
-    EXPECT_EQ(rejected.count("уровнем"), 1u);
-    EXPECT_EQ(rejected.count("начала"), 1u);
+    EXPECT_EQ(words_with_positive_score.count("корнем"), 0u);
+    EXPECT_EQ(words_with_positive_score.count("уровнем"), 0u);
+    EXPECT_EQ(words_with_positive_score.count("начала"), 0u);
 
     std::set<std::string> verbs;
     for (const VerbInfo& word : sentence.ident_verbs()) verbs.insert(word.verb);
@@ -234,11 +210,9 @@ TEST(AnalysisWord, NounEndingInL) {
     EXPECT_LT(info.score, 5);
 }
 
-TEST(AnalysisWord, ProductiveSuffixBeforePastForm) {
-    VerbInfo info = IdentVerbs::analysis_word("организовали");
-    EXPECT_GE(info.score, 50);
-    EXPECT_EQ(info.stem, "орган");
-    EXPECT_EQ(info.ending, "изовали");
+TEST(AnalysisWord, UsesWeightOfLongestMatchingEnding) {
+    VerbInfo info = IdentVerbs::analysis_word("скомандовал");
+    EXPECT_EQ(info.score, 95); // вес «овал» равен 95, более короткое «вал» даёт 60
 }
 
 TEST(AnalysisWord, ReflexiveImperativeAndParticiple) {
@@ -257,7 +231,7 @@ TEST(AnalysisWord, FrequentVerbAndUnmarkedYo) {
     EXPECT_GE(IdentVerbs::analysis_word("уйдёт").score, 50);
 }
 
-// ================= analysis_all_words / ident_verbs =================
+// ================= ident_verbs =================
 
 TEST(IdentVerbsSentence, SimpleVerbs) {
     IdentVerbs iv("Кот бежал и спал.");
@@ -278,7 +252,7 @@ TEST(IdentVerbsSentence, InfinitiveOnly) {
 // ================= отчёт по точности: text1.txt (Булгаков) =================
 
 TEST(Accuracy, ReportOnBulgakovText1) {
-    // Предложения извлечены из text1.txt и аннотированы
+    // предложения извлечены из text1.txt и размечены
     std::vector<std::pair<std::string, std::set<std::string>>> cases = {
         {"Она несла в руках отвратительные, тревожные желтые цветы.",
          {"несла"}},
@@ -328,7 +302,7 @@ TEST(Accuracy, ReportOnBulgakovText1) {
 // ================= отчёт по точности: text2.txt (Жюль Верн) =================
 
 TEST(Accuracy, ReportOnVerneText2) {
-    // Предложения извлечены из text2.txt и аннотированы вручную.
+    // предложения извлечены из text2.txt и размечены вручную
     std::vector<std::pair<std::string, std::set<std::string>>> cases = {
         {"Мы поднимаемся?", {"поднимаемся"}},
         {"Нет, напротив, опускаемся!", {"опускаемся"}},

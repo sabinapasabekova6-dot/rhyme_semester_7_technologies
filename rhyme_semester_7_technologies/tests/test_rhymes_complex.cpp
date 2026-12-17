@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 #include "RhymesAnalysis.h"
+#include "Total_Header.h"
 #include "MorphRules.h"
 
 #include <string>
@@ -7,48 +8,40 @@
 
 using namespace std;
 
-// ============ is_rhyme / rhyme_similarity ============
-
-TEST(RhymeSimilarityTest, EmptyVerbs) {
-    VerbInfo a; a.verb = "";
-    VerbInfo b; b.verb = "кот";
-    EXPECT_DOUBLE_EQ(rhyme_similarity(a, b), 0.0);
-    EXPECT_FALSE(is_rhyme(a, b));
+TEST(RhymeSimilarityTest, EmptyWords) {
+    RhymeWord first = prepare_rhyme_word("");
+    RhymeWord second = prepare_rhyme_word("кот");
+    EXPECT_DOUBLE_EQ(compare_rhyme_words(first, second), 0.0);
 }
 
-TEST(RhymeSimilarityTest, IdenticalVerbs) {
-    VerbInfo a; a.verb = "бежать";
-    VerbInfo b; b.verb = "бежать";
-    EXPECT_DOUBLE_EQ(rhyme_similarity(a, b), 1.0);
-    EXPECT_TRUE(is_rhyme(a, b));
+TEST(RhymeSimilarityTest, IdenticalWords) {
+    RhymeWord word = prepare_rhyme_word("бежать");
+    EXPECT_DOUBLE_EQ(compare_rhyme_words(word, word), 1.0);
 }
 
 TEST(RhymeSimilarityTest, RhymePair) {
-    VerbInfo a; a.verb = "желать";
-    VerbInfo b; b.verb = "гулять";
-    EXPECT_GT(rhyme_similarity(a, b), 0.5);
-    EXPECT_TRUE(is_rhyme(a, b));
+    RhymeWord first = prepare_rhyme_word("желать");
+    RhymeWord second = prepare_rhyme_word("гулять");
+    EXPECT_GT(compare_rhyme_words(first, second), 0.5);
 }
 
 TEST(RhymeSimilarityTest, NonRhymePair) {
-    VerbInfo a; a.verb = "делать";
-    VerbInfo b; b.verb = "любить";
-    EXPECT_LT(rhyme_similarity(a, b), 0.5);
-    EXPECT_FALSE(is_rhyme(a, b));
+    RhymeWord first = prepare_rhyme_word("делать");
+    RhymeWord second = prepare_rhyme_word("любить");
+    EXPECT_LT(compare_rhyme_words(first, second), 0.5);
 }
 
-TEST(RhymeSimilarityTest, CustomThreshold) {
-    VerbInfo a; a.verb = "желать";
-    VerbInfo b; b.verb = "псевдогулять";
-    EXPECT_FALSE(is_rhyme(a, b, 0.99));
-    EXPECT_TRUE (is_rhyme(a, b, 0.1));
+TEST(RhymeSimilarityTest, PairWithUnknownStress) {
+    RhymeWord first = prepare_rhyme_word("желать");
+    RhymeWord second = prepare_rhyme_word("псевдогулять");
+    double score = compare_rhyme_words(first, second);
+    EXPECT_LT(score, 0.99);
+    EXPECT_GE(score, 0.1);
 }
-
-// ============ find_rhymes ============
 
 // Проверяет, что lib/ загрузилась (нужно для IdentVerbs).
 // Если нет - тест пропускается.
-static bool lib_loaded() {
+bool lib_loaded() {
     const MorphRules& rules = MorphRules::instance();
     if (rules.endingsInfinitive.empty()
         && rules.endingsReflexive.empty()
@@ -60,17 +53,28 @@ static bool lib_loaded() {
     return true;
 }
 
+// Собираем глаголы и строим статистику в том же порядке, что и при анализе файла.
+vector<RhymeStats> analyze_sentences(const vector<string>& sentences, uint8_t min_verb_score, double min_similarity) {
+    vector<VerbInfo> verbs = collect_verbs(sentences, min_verb_score);
+    vector<RhymeStats> stats = buildRhymeStats(verbs, min_similarity);
+    return stats;
+}
+
 // Ищет пару в результате независимо от порядка глаголов.
 // Возвращает true, если пара найдена.
-static bool has_pair(const vector<VerbStruct>& result,
-                     const string& w1, const string& w2,
-                     uint64_t n1, uint64_t n2)
+bool has_pair(const vector<RhymeStats>& result,
+              const string& w1, const string& w2,
+              int n1, int n2)
 {
+    vector<int> first_sentences = {n1};
+    vector<int> second_sentences = {n2};
     for (size_t k = 0; k < result.size(); ++k) {
         bool direct = (result[k].verb1 == w1 && result[k].verb2 == w2
-                       && result[k].num_verb1 == n1 && result[k].num_verb2 == n2);
+                       && result[k].sentencesVerb1 == first_sentences
+                       && result[k].sentencesVerb2 == second_sentences);
         bool reverse = (result[k].verb1 == w2 && result[k].verb2 == w1
-                        && result[k].num_verb1 == n2 && result[k].num_verb2 == n1);
+                        && result[k].sentencesVerb1 == second_sentences
+                        && result[k].sentencesVerb2 == first_sentences);
         if (direct || reverse) {
             return true;
         }
@@ -79,8 +83,8 @@ static bool has_pair(const vector<VerbStruct>& result,
 }
 
 // Считает, сколько раз пара (в любом порядке) встречается в результате.
-static int count_pair(const vector<VerbStruct>& result,
-                      const string& w1, const string& w2)
+int count_pair(const vector<RhymeStats>& result,
+               const string& w1, const string& w2)
 {
     int cnt = 0;
     for (size_t k = 0; k < result.size(); ++k) {
@@ -95,222 +99,212 @@ static int count_pair(const vector<VerbStruct>& result,
 
 // -------- базовые случаи --------
 
-TEST(FindRhymesTest, EmptySentences) {
+TEST(BuildRhymeStatsTest, EmptySentences) {
     vector<string> sentences;
-    vector<VerbStruct> res = find_rhymes(sentences, 50, 0.5);
+    vector<RhymeStats> res = analyze_sentences(sentences, 50, 0.5);
     EXPECT_TRUE(res.empty());
 }
 
-TEST(FindRhymesTest, EmptySentenceStrings) {
+TEST(BuildRhymeStatsTest, EmptySentenceStrings) {
     vector<string> sentences;
     sentences.push_back("");
     sentences.push_back("");
-    vector<VerbStruct> res = find_rhymes(sentences, 50, 0.5);
+    vector<RhymeStats> res = analyze_sentences(sentences, 50, 0.5);
     EXPECT_TRUE(res.empty());
 }
 
-TEST(FindRhymesTest, SingleVerbNoPairs) {
+TEST(BuildRhymeStatsTest, SingleVerbNoPairs) {
     if (!lib_loaded()) {
         GTEST_SKIP() << "lib/ не загружена";
     }
     vector<string> sentences;
     sentences.push_back("1. Бежать.");
-    vector<VerbStruct> res = find_rhymes(sentences, 50, 0.5);
+    vector<RhymeStats> res = analyze_sentences(sentences, 50, 0.5);
     EXPECT_TRUE(res.empty());
 }
 
 // -------- поиск пар --------
 
-TEST(FindRhymesTest, RhymeInOneSentence) {
+TEST(BuildRhymeStatsTest, RhymeInOneSentence) {
     if (!lib_loaded()) {
         GTEST_SKIP() << "lib/ не загружена";
     }
     vector<string> sentences;
     sentences.push_back("1. Желать и гулять.");
-    vector<VerbStruct> res = find_rhymes(sentences, 50, 0.5);
+    vector<RhymeStats> res = analyze_sentences(sentences, 50, 0.5);
 
     EXPECT_TRUE(has_pair(res, "желать", "гулять", 1, 1));
 }
 
-TEST(FindRhymesTest, RhymeAcrossSentences) {
+TEST(BuildRhymeStatsTest, RhymeAcrossSentences) {
     if (!lib_loaded()) {
         GTEST_SKIP() << "lib/ не загружена";
     }
     vector<string> sentences;
     sentences.push_back("1. Желать.");
     sentences.push_back("2. Гулять.");
-    vector<VerbStruct> res = find_rhymes(sentences, 50, 0.5);
+    vector<RhymeStats> res = analyze_sentences(sentences, 50, 0.5);
 
     EXPECT_TRUE(has_pair(res, "желать", "гулять", 1, 2));
 }
 
-TEST(FindRhymesTest, MultiplePairsInText) {
+TEST(BuildRhymeStatsTest, MultiplePairsInText) {
     if (!lib_loaded()) {
         GTEST_SKIP() << "lib/ не загружена";
     }
     vector<string> sentences;
     sentences.push_back("1. Желать и гулять.");
     sentences.push_back("2. Любить и рубить.");
-    vector<VerbStruct> res = find_rhymes(sentences, 50, 0.5);
+    vector<RhymeStats> res = analyze_sentences(sentences, 50, 0.5);
 
     EXPECT_TRUE(has_pair(res, "желать", "гулять", 1, 1));
     EXPECT_TRUE(has_pair(res, "любить", "рубить", 2, 2));
 }
 
-TEST(FindRhymesTest, NonRhymeNotReturned) {
+TEST(BuildRhymeStatsTest, NonRhymeNotReturned) {
     if (!lib_loaded()) {
         GTEST_SKIP() << "lib/ не загружена";
     }
     vector<string> sentences;
     sentences.push_back("1. Делать и любить.");
-    vector<VerbStruct> res = find_rhymes(sentences, 50, 0.5);
+    vector<RhymeStats> res = analyze_sentences(sentences, 50, 0.5);
 
     EXPECT_FALSE(has_pair(res, "делать", "любить", 1, 1));
 }
 
 // -------- пороги --------
 
-TEST(FindRhymesTest, ExactRhymePassesHighestThreshold) {
+TEST(BuildRhymeStatsTest, ExactRhymePassesHighestThreshold) {
     if (!lib_loaded()) {
         GTEST_SKIP() << "lib/ не загружена";
     }
     vector<string> sentences;
     sentences.push_back("1. Желать и гулять.");
-    vector<VerbStruct> res = find_rhymes(sentences, 50, 1.0);
+    vector<RhymeStats> res = analyze_sentences(sentences, 50, 1.0);
     EXPECT_TRUE(has_pair(res, "желать", "гулять", 1, 1));
 }
 
-TEST(FindRhymesTest, LowThresholdFindsMore) {
+TEST(BuildRhymeStatsTest, LowThresholdFindsMore) {
     if (!lib_loaded()) {
         GTEST_SKIP() << "lib/ не загружена";
     }
     vector<string> sentences;
     sentences.push_back("1. Желать и псевдогулять.");
-    vector<VerbStruct> strict = find_rhymes(sentences, 50, 0.8);
-    vector<VerbStruct> loose  = find_rhymes(sentences, 50, 0.1);
+    vector<RhymeStats> strict = analyze_sentences(sentences, 50, 0.8);
+    vector<RhymeStats> loose  = analyze_sentences(sentences, 50, 0.1);
     EXPECT_LT(strict.size(), loose.size());
 }
 
-TEST(FindRhymesTest, HighVerbScoreFilters) {
+TEST(BuildRhymeStatsTest, HighVerbScoreFilters) {
     if (!lib_loaded()) {
         GTEST_SKIP() << "lib/ не загружена";
     }
     vector<string> sentences;
-    sentences.push_back("1. Желать и гулять.");
-    // score = 100 - отсекает всё, что не набрало максимум
-    vector<VerbStruct> res = find_rhymes(sentences, 100, 0.5);
-    // Ничего не падает; результат может быть пустым или нет, но
-    // проверяем именно отсутствие сбоев и корректность типа.
-    (void)res;
-    SUCCEED();
+    sentences.push_back("1. Скомандовал и читал.");
+    EXPECT_EQ(collect_verbs(sentences, 50).size(), 2u);
+    EXPECT_TRUE(collect_verbs(sentences, 100).empty());
 }
 
 // -------- дедупликация --------
 
-TEST(FindRhymesTest, NoDuplicatePairs) {
+TEST(BuildRhymeStatsTest, NoDuplicatePairs) {
     if (!lib_loaded()) {
         GTEST_SKIP() << "lib/ не загружена";
     }
     vector<string> sentences;
     sentences.push_back("1. Желать и гулять.");
-    vector<VerbStruct> res = find_rhymes(sentences, 50, 0.5);
+    vector<RhymeStats> res = analyze_sentences(sentences, 50, 0.5);
 
-    // Пара (желать, гулять) должна быть один раз, не два
+    // пара «желать, гулять» должна встретиться ровно один раз
     int cnt = count_pair(res, "желать", "гулять");
     EXPECT_EQ(cnt, 1);
 }
 
-TEST(FindRhymesTest, NoDuplicateAcrossRepeatedSentences) {
+TEST(BuildRhymeStatsTest, NoDuplicateAcrossRepeatedSentences) {
     if (!lib_loaded()) {
         GTEST_SKIP() << "lib/ не загружена";
     }
-    // Одно и то же предложение встречается дважды
+    // одно и то же предложение встречается дважды
     vector<string> sentences;
     sentences.push_back("1. Желать и гулять.");
     sentences.push_back("1. Желать и гулять.");
-    vector<VerbStruct> res = find_rhymes(sentences, 50, 0.5);
+    vector<RhymeStats> res = analyze_sentences(sentences, 50, 0.5);
 
-    int cnt = count_pair(res, "желать", "гулять");
-    EXPECT_EQ(cnt, 1);
+    ASSERT_EQ(res.size(), 1u);
+    EXPECT_EQ(count_pair(res, "желать", "гулять"), 1);
+    EXPECT_EQ(res[0].countVerb1, 2);
+    EXPECT_EQ(res[0].countVerb2, 2);
+    EXPECT_EQ(res[0].totalRhymeCount, 4);
 }
 
 // -------- номера предложений --------
 
-TEST(FindRhymesTest, SentenceNumbersPreserved) {
+TEST(BuildRhymeStatsTest, SentenceNumbersPreserved) {
     if (!lib_loaded()) {
         GTEST_SKIP() << "lib/ не загружена";
     }
     vector<string> sentences;
     sentences.push_back("7. Желать.");
     sentences.push_back("13. Гулять.");
-    vector<VerbStruct> res = find_rhymes(sentences, 50, 0.5);
+    vector<RhymeStats> res = analyze_sentences(sentences, 50, 0.5);
 
     EXPECT_TRUE(has_pair(res, "желать", "гулять", 7, 13));
 }
 
-TEST(FindRhymesTest, NoNumberGivesZero) {
+TEST(BuildRhymeStatsTest, NoNumberGivesZero) {
     if (!lib_loaded()) {
         GTEST_SKIP() << "lib/ не загружена";
     }
-    // Без номера в начале - num будет 0
+    // если номера в начале нет, num равен 0
     vector<string> sentences;
     sentences.push_back("Желать.");
     sentences.push_back("Гулять.");
-    vector<VerbStruct> res = find_rhymes(sentences, 50, 0.5);
+    vector<RhymeStats> res = analyze_sentences(sentences, 50, 0.5);
 
     EXPECT_TRUE(has_pair(res, "желать", "гулять", 0, 0));
 }
 
-TEST(FindRhymesTest, MixedNumberedAndPlain) {
+TEST(BuildRhymeStatsTest, MixedNumberedAndPlain) {
     if (!lib_loaded()) {
         GTEST_SKIP() << "lib/ не загружена";
     }
     vector<string> sentences;
     sentences.push_back("1. Желать.");
     sentences.push_back("Гулять.");
-    vector<VerbStruct> res = find_rhymes(sentences, 50, 0.5);
+    vector<RhymeStats> res = analyze_sentences(sentences, 50, 0.5);
 
     EXPECT_TRUE(has_pair(res, "желать", "гулять", 1, 0));
 }
 
-// -------- структура VerbStruct --------
+// -------- поля статистики пары --------
 
-TEST(FindRhymesTest, VerbStructFieldsFilled) {
+TEST(BuildRhymeStatsTest, RhymeStatsFieldsFilled) {
     if (!lib_loaded()) {
         GTEST_SKIP() << "lib/ не загружена";
     }
     vector<string> sentences;
     sentences.push_back("3. Желать.");
     sentences.push_back("5. Гулять.");
-    vector<VerbStruct> res = find_rhymes(sentences, 50, 0.5);
+    vector<RhymeStats> res = analyze_sentences(sentences, 50, 0.5);
 
     ASSERT_FALSE(res.empty());
     for (size_t k = 0; k < res.size(); ++k) {
-        // Поля не пустые и согласованы
+        // проверяем, что оба слова заполнены и различаются
         EXPECT_FALSE(res[k].verb1.empty());
         EXPECT_FALSE(res[k].verb2.empty());
         EXPECT_NE(res[k].verb1, res[k].verb2);
-        // Хотя бы одна из пар - желать/гулять с номерами 3 и 5
+        // среди результатов ожидаем пару «желать, гулять» с номерами 3 и 5
     }
     EXPECT_TRUE(has_pair(res, "желать", "гулять", 3, 5));
 }
 
-TEST(FindRhymesTest, SimilarVerbsDifferentSentences) {
+TEST(BuildRhymeStatsTest, IdenticalWordsDoNotFormPair) {
     if (!lib_loaded()) {
         GTEST_SKIP() << "lib/ не загружена";
     }
-    // Одинаковые глаголы в разных предложениях - идеальная рифма (sim = 1.0)
     vector<string> sentences;
     sentences.push_back("1. Бежать.");
     sentences.push_back("2. Бежать.");
-    vector<VerbStruct> res = find_rhymes(sentences, 50, 0.5);
-
-    bool found = false;
-    for (size_t k = 0; k < res.size(); ++k) {
-        if (res[k].verb1 == "бежать" && res[k].verb2 == "бежать"
-            && res[k].num_verb1 == 1 && res[k].num_verb2 == 2) {
-            found = true;
-        }
-    }
-    EXPECT_TRUE(found);
+    vector<RhymeStats> res = analyze_sentences(sentences, 50, 0.5);
+    EXPECT_TRUE(res.empty());
 }
